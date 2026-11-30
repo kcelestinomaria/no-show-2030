@@ -52,6 +52,7 @@
 }
 
 .canvas {
-  min-width: 620px;
+  /* Map text scales with this width: 760px keeps 12px labels at about 9.5px. */
+  min-width: 760px;
   padding: var(--space-2);
 }
