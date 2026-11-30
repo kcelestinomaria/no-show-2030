@@ -58,7 +58,10 @@ describe('actorsFor', () => {
 });
 
 describe('buildSystemMap', () => {
-  const baseline = [oneWay('m', 'h', 'sells to'), oneWay('b', 'h', 'finances')];
+  const baseline = [
+    { id: 'sells', ...oneWay('m', 'h', 'sells to') },
+    { id: 'finances', ...oneWay('b', 'h', 'finances') },
+  ];
   const build = (...relationships: Relationship[][]) =>
     buildSystemMap(
       relationships.map((links, i) => action(`a${i + 1}`, { relationships: links })),
@@ -92,36 +95,35 @@ describe('buildSystemMap', () => {
     ]);
   });
 
-  it('replaces a baseline link when the label changes', () => {
-    expect(summary(build([oneWay('m', 'h', 'leases to')]))).toEqual([
+  it('marks a link that names a baseline link as changed, and keeps the baseline link', () => {
+    const map = build([{ ...oneWay('m', 'h', 'leases to'), changes: 'sells' }]);
+    expect(summary(map)).toEqual([
+      ['m', 'h', 'sells to', 'existing', []],
       ['b', 'h', 'finances', 'existing', []],
       ['m', 'h', 'leases to', 'changed', ['a1']],
     ]);
+    expect(map.links[2].changes).toBe('sells');
   });
 
-  it('keeps the original alongside the change when an action also uses it', () => {
-    const statuses = build([oneWay('m', 'h', 'leases to')], [oneWay('m', 'h', 'sells to')])
-      .links.filter((l) => l.from === 'm')
-      .map((l) => l.status);
-    expect(statuses.sort()).toEqual(['changed', 'existing']);
-  });
-
-  it('treats a one-way link in the opposite direction as new', () => {
-    expect(summary(build([oneWay('h', 'm', 'returns trucks to')]))).toContainEqual([
-      'h',
+  it('does not treat a second link between the same nodes as a change', () => {
+    expect(summary(build([oneWay('m', 'h', 'advises')]))).toContainEqual([
       'm',
-      'returns trucks to',
+      'h',
+      'advises',
       'new',
       ['a1'],
     ]);
   });
 
-  it.each([
-    ['same order', twoWay('m', 'h', 'sells to')],
-    ['reversed', twoWay('h', 'm', 'sells to')],
-  ])('marks a baseline link made two-way as changed (%s)', (_, link) => {
-    const links = build([link]).links.filter((l) => l.from !== 'b');
-    expect(links).toMatchObject([{ status: 'changed', direction: 'two-way' }]);
+  it('marks a merged link as changed if any action says so', () => {
+    const link = oneWay('m', 'h', 'leases to');
+    expect(summary(build([link], [{ ...link, changes: 'sells' }]))).toContainEqual([
+      'm',
+      'h',
+      'leases to',
+      'changed',
+      ['a1', 'a2'],
+    ]);
   });
 
   it('merges A↔B with B↔A and records both actions', () => {

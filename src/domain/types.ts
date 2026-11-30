@@ -33,6 +33,13 @@ export interface Relationship {
   to: string;
   label: string;
   direction: Direction;
+  /** Id of the baseline relationship this one changes, if any. */
+  changes?: string;
+}
+
+/** One of today's relationships. */
+export interface BaselineRelationship extends Relationship {
+  id: string;
 }
 
 export const CONSEQUENCE_CATEGORIES = ['economic', 'environmental', 'system', 'risk'] as const;
@@ -77,6 +84,8 @@ export interface Action {
 export interface Option {
   id: string;
   title: string;
+  /** Main transformation focus, shown on the strategy card. */
+  focus: string;
   summary: string;
   actions: readonly Action[];
 }
