@@ -1,0 +1,108 @@
+.section {
+  display: grid;
+  gap: var(--space-4);
+  margin-bottom: var(--space-7);
+}
+
+.section:last-child {
+  margin-bottom: 0;
+}
+
+.quote {
+  font-size: var(--text-xl);
+  font-style: italic;
+  font-weight: 500;
+}
+
+.intro {
+  max-width: 46rem;
+  color: var(--ink-2);
+}
+
+.compare {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.cardTitle {
+  margin-bottom: var(--space-2);
+  font-family: var(--sans);
+  font-size: var(--text-md);
+}
+
+.cardText {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.states {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+/* The tags share one column, so the three descriptions line up and wrap beside them. */
+.state {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr;
+  align-items: baseline;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.state > :first-child {
+  justify-self: start;
+}
+
+.note {
+  max-width: 46rem;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+.heading {
+  font-size: var(--text-lg);
+}
+
+.options {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.option {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-sm);
+  background: var(--paper-hi);
+}
+
+.optionTitle {
+  font-weight: 600;
+}
+
+.optionFocus {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+@media (min-width: 640px) {
+  .quote {
+    font-size: var(--text-2xl);
+  }
+
+  .compare,
+  .options {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .options {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}

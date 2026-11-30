@@ -1,14 +1,31 @@
-import type { ComponentType } from 'react';
 import { steps } from '../content/copy';
-import type { StepId } from './journey';
+import { IntroScreen } from '../features/intro';
+import { LeverageScreen } from '../features/leverage';
+import { StrategyScreen } from '../features/strategy';
+import { useJourney } from './JourneyProvider';
 
 /**
- * The screen for each step. N4–N8 add theirs here from `features/`. Until then a step
- * shows only its name. When every step has a screen, make this a full Record.
+ * Connects the current step's screen to the journey. Screens never read the journey
+ * themselves: they get what they need as props, so they stay simple to test.
  */
-const screens: Partial<Record<StepId, ComponentType>> = {};
+export function StepScreen() {
+  const { state, dispatch } = useJourney();
 
-export function StepScreen({ step }: { step: StepId }) {
-  const Screen = screens[step];
-  return Screen ? <Screen /> : <h1>{steps.find((s) => s.id === step)?.label}</h1>;
+  switch (state.step) {
+    case 'intro':
+      return <IntroScreen />;
+    case 'leverage':
+      return <LeverageScreen />;
+    case 'strategy':
+      return (
+        <StrategyScreen
+          selectedId={state.optionId}
+          actionCount={state.actionIds.length}
+          onChoose={(optionId) => dispatch({ type: 'chooseStrategy', optionId })}
+        />
+      );
+    default:
+      // Built in N7 and N8.
+      return <h1>{steps.find((s) => s.id === state.step)?.label}</h1>;
+  }
 }

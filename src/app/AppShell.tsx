@@ -54,7 +54,7 @@ export function AppShell() {
       </header>
 
       <main ref={main} tabIndex={-1} className={styles.main}>
-        <StepScreen step={state.step} />
+        <StepScreen />
       </main>
 
       <footer className={styles.footer}>
@@ -78,7 +78,7 @@ export function AppShell() {
               aria-describedby={blocker ? reasonId : undefined}
               onClick={() => dispatch({ type: 'next' })}
             >
-              {navigation.next}
+              {isFirst ? navigation.start : navigation.next}
             </Button>
           )}
         </div>

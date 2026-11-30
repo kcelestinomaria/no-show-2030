@@ -1,10 +1,12 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { intro, leverage, strategy } from '../content/copy';
 import App from './App';
 
 const heading = () => screen.getByRole('heading', { level: 1 });
 const next = () => screen.getByRole('button', { name: 'Next' });
+const start = () => screen.getByRole('button', { name: 'Start' });
 
 /** Starts the app at a URL hash, as if the page were loaded there. */
 function openAt(hash = '') {
@@ -27,31 +29,41 @@ beforeEach(() => {
 describe('App layout', () => {
   it('opens on the intro, with no Back or Restart', () => {
     openAt();
-    expect(heading()).toHaveTextContent('Intro');
+    expect(heading()).toHaveTextContent(intro.title);
     expect(screen.getByRole('navigation', { name: 'Progress' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Restart' })).not.toBeInTheDocument();
-    expect(next()).toBeEnabled();
+    expect(start()).toBeEnabled();
   });
 
   it('moves between steps with Next and Back, and focuses the new screen', async () => {
     const user = userEvent.setup();
     openAt();
-    await user.click(next());
-    expect(heading()).toHaveTextContent('Leverage');
+    await user.click(start());
+    expect(heading()).toHaveTextContent(leverage.title);
     expect(screen.getByRole('main')).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Back' }));
-    expect(heading()).toHaveTextContent('Intro');
+    expect(heading()).toHaveTextContent(intro.title);
   });
 
   it('disables Next on Strategy and says why', async () => {
     const user = userEvent.setup();
     openAt();
+    await user.click(start());
     await user.click(next());
-    await user.click(next());
-    expect(heading()).toHaveTextContent('Strategy');
+    expect(heading()).toHaveTextContent(strategy.title);
     expect(next()).toBeDisabled();
     expect(next()).toHaveAccessibleDescription('Choose a strategy to continue.');
+  });
+
+  it('enables Next once a strategy is chosen, and moves on to Actions', async () => {
+    const user = userEvent.setup();
+    openAt('#/strategy');
+    await user.click(screen.getByRole('button', { name: 'Multimodal Logistics' }));
+    expect(window.location.hash).toBe('#/strategy?strategy=multimodal-logistics');
+    expect(next()).toBeEnabled();
+    await user.click(next());
+    expect(heading()).toHaveTextContent('Actions');
   });
 
   it('disables Next on Actions until an action is chosen', () => {
@@ -70,7 +82,7 @@ describe('App layout', () => {
     const user = userEvent.setup();
     openAt('#/consequences?strategy=multimodal-logistics&actions=road-rail');
     await user.click(screen.getByRole('button', { name: 'Back to step 3: Strategy' }));
-    expect(heading()).toHaveTextContent('Strategy');
+    expect(heading()).toHaveTextContent(strategy.title);
     expect(window.location.hash).toBe('#/strategy?strategy=multimodal-logistics&actions=road-rail');
   });
 
@@ -78,7 +90,7 @@ describe('App layout', () => {
     const user = userEvent.setup();
     openAt('#/consequences?strategy=multimodal-logistics&actions=road-rail');
     await user.click(screen.getByRole('button', { name: 'Restart' }));
-    expect(heading()).toHaveTextContent('Intro');
+    expect(heading()).toHaveTextContent(intro.title);
     expect(window.location.hash).toBe('#/intro');
   });
 });
@@ -89,7 +101,7 @@ describe('App and the URL', () => {
     openAt();
     expect(window.location.hash).toBe('#/intro');
     const before = window.history.length;
-    await user.click(next());
+    await user.click(start());
     expect(window.location.hash).toBe('#/leverage');
     expect(window.history.length).toBe(before + 1);
   });
@@ -102,7 +114,7 @@ describe('App and the URL', () => {
   it('corrects an invalid link in place, without a new history entry', () => {
     const before = window.history.length;
     openAt('#/consequences?strategy=nope');
-    expect(heading()).toHaveTextContent('Strategy');
+    expect(heading()).toHaveTextContent(strategy.title);
     expect(window.location.hash).toBe('#/strategy');
     expect(window.history.length).toBe(before);
   });
@@ -110,7 +122,7 @@ describe('App and the URL', () => {
   it('follows the browser’s Back and Forward buttons', () => {
     openAt('#/leverage');
     browseTo('#/intro');
-    expect(heading()).toHaveTextContent('Intro');
+    expect(heading()).toHaveTextContent(intro.title);
     browseTo('#/actions?strategy=multimodal-logistics');
     expect(heading()).toHaveTextContent('Actions');
   });

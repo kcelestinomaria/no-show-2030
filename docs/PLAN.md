@@ -79,9 +79,9 @@ Nuh starts when Celestine's handoff note is posted, and finishes the job. Work d
 - [x] **N1**: Build the journey state in `app/`: one reducer with typed actions for the current step, chosen strategy and chosen actions. Include tests.
 - [x] **N2**: Sync the journey state with the URL hash, so refresh, the back button and shared links work.
 - [x] **N3**: Build the app layout: header, step indicator (Intro, Leverage, Strategy, Actions, Consequences), back and next, restart.
-- [ ] **N4**: Build the intro screen.
-- [ ] **N5**: Build Screen A: the leverage point, the event-time explanation, and a preview of the four strategies.
-- [ ] **N6**: Build Screen B: four strategy cards, one choice. Changing strategy clears the chosen actions after a confirmation.
+- [x] **N4**: Build the intro screen.
+- [x] **N5**: Build Screen A: the leverage point, the event-time explanation, and a preview of the four strategies.
+- [x] **N6**: Build Screen B: four strategy cards, one choice. Changing strategy clears the chosen actions after a confirmation.
 - [ ] **N7**: Build Screen C: the action checklist, the actor panel with roles, and Celestine's map driven by `buildSystemMap`.
 - [ ] **N8**: Build Screen D: four category panels with an action tag on each item, the reflection panel, and "try another strategy" and restart.
 - [ ] **N9**: Write flow tests: a full walk through the game, and Next stays disabled until a choice is made.

@@ -16,6 +16,8 @@ export const steps = [
 export const navigation = {
   back: 'Back',
   next: 'Next',
+  /** Next, on the intro. */
+  start: 'Start',
   restart: 'Restart',
   /** Shown next to a disabled Next button, so the player knows what to do. */
   needsStrategy: 'Choose a strategy to continue.',
@@ -29,6 +31,23 @@ export const intro = {
     'Scania has invested heavily in electric long-haul trucks, but sales are below expectations. The company still needs to achieve its economic and carbon reduction targets.',
     'Your challenge is to rethink Scania’s role in the freight transport system and explore new ways to create economic value without relying solely on selling more trucks or increasing road freight activity.',
   ],
+  /** The brief's game flow, section 2. */
+  flowTitle: 'How the game works',
+  flow: [
+    { title: 'Choose your strategy', text: 'Select one of the four strategic options.' },
+    {
+      title: 'Make your moves',
+      text: 'Choose one or more of the three possible actions within your selected option.',
+    },
+    {
+      title: 'Face the consequences',
+      text: 'See the relevant actors, their roles, and how their relationships change as a result of your decisions.',
+    },
+    {
+      title: 'Test your future',
+      text: 'Explore the potential economic and environmental outcomes, together with implementation barriers and unintended consequences.',
+    },
+  ],
 } as const;
 
 export const leverage = {
@@ -36,6 +55,19 @@ export const leverage = {
   basis: 'Based on African Time Philosophy: event-based',
   text: 'Scania cannot achieve its economic and environmental goals simply by setting future targets or producing more electric trucks. Real transformation requires changes in business activities, relationships, and the wider freight transport system.',
   optionsIntro: 'There are four strategies you could use to intervene.',
+} as const;
+
+export const strategy = {
+  title: 'Choose your strategy',
+  lead: 'Select one strategic option to explore its possible actions. You can come back and try another.',
+  optionLabel: (n: number) => `Option ${n}`,
+  focusLabel: 'Main transformation focus',
+  chosen: 'Chosen',
+  /** Asked before a new strategy clears the actions chosen for the old one. */
+  confirmSwitch: (to: string, from: string, count: number) =>
+    `Switch to ${to}? The ${count === 1 ? 'action' : `${count} actions`} you chose for ${from} will be cleared.`,
+  switch: 'Switch strategy',
+  keep: 'Keep my choices',
 } as const;
 
 export const eventTime = {
