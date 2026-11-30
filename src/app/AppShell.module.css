@@ -1,0 +1,107 @@
+/* Mobile first: header and footer stack and wrap; from 900px the steps sit in one row. */
+
+.shell {
+  /* Side padding and content width, shared by header, main and footer so they line up. */
+  --pad: var(--space-4);
+  --content: 1120px;
+
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* The row inside the header and footer, aligned with the content column. */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  max-width: var(--content);
+  margin: 0 auto;
+}
+
+.header {
+  padding: var(--space-3) var(--pad);
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.brand {
+  font-family: var(--display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.steps {
+  order: 1;
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+.restart {
+  margin-left: auto;
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: calc(var(--content) + 2 * var(--pad));
+  margin: 0 auto;
+  padding: var(--space-6) var(--pad);
+}
+
+/* Focus lands here on a new step for screen readers; it is not a control. */
+.main:focus {
+  outline: none;
+}
+
+/* Back and Next stay in reach on long screens. */
+.footer {
+  position: sticky;
+  bottom: 0;
+  padding: var(--space-3) var(--pad);
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.footer .bar {
+  gap: var(--space-2) var(--space-3);
+}
+
+/* Narrow: the reason sits on its own line above Back and Next. */
+.reason {
+  order: -1;
+  flex-basis: 100%;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  text-align: right;
+}
+
+.next {
+  margin-left: auto;
+}
+
+@media (min-width: 640px) {
+  .reason {
+    order: 0;
+    flex-basis: auto;
+    margin-left: auto;
+  }
+
+  .reason + .next {
+    margin-left: 0;
+  }
+}
+
+@media (min-width: 900px) {
+  .shell {
+    --pad: var(--space-6);
+  }
+
+  .steps {
+    order: 0;
+    flex: 1;
+    display: flex;
+    justify-content: center;
+  }
+}

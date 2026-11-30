@@ -76,9 +76,9 @@ Celestine starts when Luke's handoff note is posted. Work down the list in order
 
 Nuh starts when Celestine's handoff note is posted, and finishes the job. Work down the list in order.
 
-- [ ] **N1**: Build the journey state in `app/`: one reducer with typed actions for the current step, chosen strategy and chosen actions. Include tests.
-- [ ] **N2**: Sync the journey state with the URL hash, so refresh, the back button and shared links work.
-- [ ] **N3**: Build the app layout: header, step indicator (Intro, Leverage, Strategy, Actions, Consequences), back and next, restart.
+- [x] **N1**: Build the journey state in `app/`: one reducer with typed actions for the current step, chosen strategy and chosen actions. Include tests.
+- [x] **N2**: Sync the journey state with the URL hash, so refresh, the back button and shared links work.
+- [x] **N3**: Build the app layout: header, step indicator (Intro, Leverage, Strategy, Actions, Consequences), back and next, restart.
 - [ ] **N4**: Build the intro screen.
 - [ ] **N5**: Build Screen A: the leverage point, the event-time explanation, and a preview of the four strategies.
 - [ ] **N6**: Build Screen B: four strategy cards, one choice. Changing strategy clears the chosen actions after a confirmation.

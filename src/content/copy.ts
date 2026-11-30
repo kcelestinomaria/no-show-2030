@@ -1,6 +1,27 @@
 import type { ConsequenceCategory } from '../domain/types';
 
 // Event-time text is adapted from the README FAQ. Intro and leverage text come from the brief.
+
+export const appName = 'No-Show 2030';
+
+/** The journey's steps, in order. The app derives its step ids from this list. */
+export const steps = [
+  { id: 'intro', label: 'Intro' },
+  { id: 'leverage', label: 'Leverage' },
+  { id: 'strategy', label: 'Strategy' },
+  { id: 'actions', label: 'Actions' },
+  { id: 'consequences', label: 'Consequences' },
+] as const;
+
+export const navigation = {
+  back: 'Back',
+  next: 'Next',
+  restart: 'Restart',
+  /** Shown next to a disabled Next button, so the player knows what to do. */
+  needsStrategy: 'Choose a strategy to continue.',
+  needsAction: 'Choose at least one action to continue.',
+} as const;
+
 export const intro = {
   title: 'No-Show 2030: Can You Save Scania Without Selling More Trucks?',
   paragraphs: [
