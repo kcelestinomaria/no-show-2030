@@ -38,17 +38,17 @@ Luke goes first because everything else reads his data. Work down the list in or
 - [x] **L3**: Add the GitHub Actions CI workflow (typecheck, lint, test, build), a PR template and CODEOWNERS.
 - [x] **L4**: Settle the open product [decisions](#decisions) and record them in `docs/decisions/`. Done: see `docs/decisions/0001-product-decisions.md`.
 - [x] **L5**: Write `domain/types.ts`, the shared data contract (Option, Action, Actor, SystemElement, Relationship, Consequence).
-- [ ] **L6**: Build the actor registry in `content/actors.ts`: canonical ids, names and categories. Map every name variant in the brief to one id.
-- [ ] **L7**: Write all four strategies into `content/options/`, one file each: Better Freight Utilisation, Multimodal Logistics, Flexible Freight Demand, Circular Vehicle Lifecycle.
-- [ ] **L8**: Write a short role for each actor in each of the 12 actions. The brief does not provide these.
+- [x] **L6**: Build the actor registry in `content/actors.ts`: canonical ids, names and categories. Map every name variant in the brief to one id.
+- [x] **L7**: Write all four strategies into `content/options/`, one file each: Better Freight Utilisation, Multimodal Logistics, Flexible Freight Demand, Circular Vehicle Lifecycle.
+- [x] **L8**: Write a short role for each actor in each of the 12 actions. The brief does not provide these.
 - [x] **L9**: Write `content/baseline.ts`: today's relationships, as agreed in L4.
-- [ ] **L10**: Write the extra Screen D content agreed in L4 (for example beneficiaries and unintended effects).
-- [ ] **L11**: Write the intro, Screen A (leverage point and event-time philosophy) and reflection text in `content/copy.ts`.
+- [x] **L10**: Write the extra Screen D content agreed in L4 (for example beneficiaries and unintended effects).
+- [x] **L11**: Write the intro, Screen A (leverage point and event-time philosophy) and reflection text in `content/copy.ts`.
 - [x] **L12**: Write the three selectors in `domain/selectors.ts`, with unit tests:
   - `actorsFor`: the actors across the chosen actions, without duplicates, each role tagged with its action.
   - `buildSystemMap`: merge links, remove duplicates (two-way aware), compare with the baseline, record which actions produced each link.
   - `consequencesFor`: consequences grouped into the four categories, each linked to its action.
-- [ ] **L13**: Write the content-integrity tests: every actor id exists, each option has exactly 3 actions, every action has at least 1 consequence per category, and ids are unique.
+- [x] **L13**: Write the content-integrity tests: every actor id exists, each option has exactly 3 actions, every action has at least 1 consequence per category, and ids are unique.
 - [ ] **L14**: Hand off to Celestine.
 
 ## 2. Celestine: shared UI and the system map
