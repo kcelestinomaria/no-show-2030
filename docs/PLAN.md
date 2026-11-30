@@ -1,6 +1,6 @@
 # No-Show 2030: Rebuild Plan
 
-As of 2026-11-22. Source brief: `NO-SHOW 2030_ Can You Save Scania Without Selling More Trucks.md`.
+As of 2026-11-22. Source brief: `NO-SHOW 2030_ Can You Save Scania Without Selling More Trucks.md` ([PDF copy](brief.pdf)).
 
 We build the new four-screen game as a fresh app in this repository. The work is a relay: each person does all of their tasks, hands off, and the next person starts. Nuh finishes the job.
 
