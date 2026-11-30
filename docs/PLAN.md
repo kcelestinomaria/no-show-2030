@@ -87,8 +87,8 @@ Nuh starts when Celestine's handoff note is posted, and finishes the job. Work d
 - [x] **N9**: Write flow tests: a full walk through the game, and Next stays disabled until a choice is made.
 - [x] **N10**: Responsive check at 360, 768 and 1280px wide.
 - [x] **N11**: Accessibility check of the whole app (axe, keyboard only, a quick screen-reader pass).
-- [ ] **N12**: Update the page title, meta tags and favicon. Apply the sound decision from L4.
-- [ ] **N13**: Rewrite the README: the concept, the flow, how the content is structured, and how to add an action.
+- [x] **N12**: Update the page title, meta tags and favicon. Apply the sound decision from L4.
+- [x] **N13**: Rewrite the README: the concept, the flow, how the content is structured, and how to add an action.
 - [ ] **N14**: Deploy a preview, playtest with 2–3 people outside the team, and fix the top issues.
 - [ ] **N15**: Deploy to production and tag `v2.0`.
 

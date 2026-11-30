@@ -1,6 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { sound } from '../lib/sound';
 import { actionsScreen, consequencesScreen, intro, leverage, strategy } from '../content/copy';
 import App from './App';
 
@@ -24,6 +25,7 @@ function browseTo(hash: string) {
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/');
+  sound.setOn(false);
 });
 
 describe('App layout', () => {
@@ -125,5 +127,25 @@ describe('App and the URL', () => {
     expect(heading()).toHaveTextContent(intro.title);
     browseTo('#/actions?strategy=multimodal-logistics');
     expect(heading()).toHaveTextContent(actionsScreen.title);
+  });
+});
+
+describe('App: N12', () => {
+  it('names the step in the browser tab', async () => {
+    const user = userEvent.setup();
+    openAt();
+    expect(document.title).toBe(intro.title);
+    await user.click(start());
+    expect(document.title).toBe('Leverage · No-Show 2030');
+  });
+
+  it('has a sound toggle that is off by default and can be turned on', async () => {
+    const user = userEvent.setup();
+    openAt();
+    const toggle = screen.getByRole('button', { name: 'Sound' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(sound.on).toBe(true);
   });
 });

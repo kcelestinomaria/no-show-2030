@@ -38,7 +38,11 @@
   min-width: 0;
 }
 
-.restart {
+/* Sound and Restart, at the end of the header row. */
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   margin-left: auto;
 }
 

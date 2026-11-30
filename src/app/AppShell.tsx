@@ -1,9 +1,12 @@
 import { useEffect, useId, useRef } from 'react';
-import { appName, navigation, steps } from '../content/copy';
+import { appName, intro, navigation, steps } from '../content/copy';
+import { sound } from '../lib/sound';
+import { useSoundOn } from '../lib/useSound';
 import { Button, StepIndicator } from '../ui';
 import { nextBlocker, STEP_IDS, stepIndex } from './journey';
 import { useJourney } from './JourneyProvider';
 import { StepScreen } from './StepScreen';
+import { useJourneySounds } from './useJourneySounds';
 import styles from './AppShell.module.css';
 
 /**
@@ -17,6 +20,13 @@ export function AppShell() {
   const isLast = current === STEP_IDS.length - 1;
   const blocker = nextBlocker(state);
   const reasonId = useId();
+  const soundOn = useSoundOn();
+  useJourneySounds(state);
+
+  // The browser tab names the step, so history and screen readers say where the player is.
+  useEffect(() => {
+    document.title = isFirst ? intro.title : navigation.pageTitle(steps[current].label);
+  }, [current, isFirst]);
 
   // On a new step, move focus to the new screen's heading, so a screen reader announces
   // it and Tab continues from the top of the screen. The main area is the fallback.
@@ -41,17 +51,27 @@ export function AppShell() {
               onSelect={(i) => dispatch({ type: 'goTo', step: STEP_IDS[i] })}
             />
           </div>
-          {!isFirst && (
+          <div className={styles.tools}>
             <Button
               variant="ghost"
               size="sm"
-              icon="restart"
-              className={styles.restart}
-              onClick={() => dispatch({ type: 'restart' })}
-            >
-              {navigation.restart}
-            </Button>
-          )}
+              icon={soundOn ? 'sound' : 'mute'}
+              aria-label={navigation.sound}
+              aria-pressed={soundOn}
+              title={navigation.sound}
+              onClick={sound.toggle}
+            />
+            {!isFirst && (
+              <Button
+                variant="ghost"
+                size="sm"
+                icon="restart"
+                onClick={() => dispatch({ type: 'restart' })}
+              >
+                {navigation.restart}
+              </Button>
+            )}
+          </div>
         </div>
       </header>
 

@@ -19,6 +19,10 @@ export const navigation = {
   /** Next, on the intro. */
   start: 'Start',
   restart: 'Restart',
+  /** The sound toggle's name. It is a pressed/not-pressed button, so it needs no on/off text. */
+  sound: 'Sound',
+  /** The browser tab title for a step. */
+  pageTitle: (step: string) => `${step} · ${appName}`,
   /** Shown next to a disabled Next button, so the player knows what to do. */
   needsStrategy: 'Choose a strategy to continue.',
   needsAction: 'Choose at least one action to continue.',
