@@ -82,9 +82,9 @@ Nuh starts when Celestine's handoff note is posted, and finishes the job. Work d
 - [x] **N4**: Build the intro screen.
 - [x] **N5**: Build Screen A: the leverage point, the event-time explanation, and a preview of the four strategies.
 - [x] **N6**: Build Screen B: four strategy cards, one choice. Changing strategy clears the chosen actions after a confirmation.
-- [ ] **N7**: Build Screen C: the action checklist, the actor panel with roles, and Celestine's map driven by `buildSystemMap`.
-- [ ] **N8**: Build Screen D: four category panels with an action tag on each item, the reflection panel, and "try another strategy" and restart.
-- [ ] **N9**: Write flow tests: a full walk through the game, and Next stays disabled until a choice is made.
+- [x] **N7**: Build Screen C: the action checklist, the actor panel with roles, and Celestine's map driven by `buildSystemMap`.
+- [x] **N8**: Build Screen D: four category panels with an action tag on each item, the reflection panel, and "try another strategy" and restart.
+- [x] **N9**: Write flow tests: a full walk through the game, and Next stays disabled until a choice is made.
 - [ ] **N10**: Responsive check at 360, 768 and 1280px wide.
 - [ ] **N11**: Accessibility check of the whole app (axe, keyboard only, a quick screen-reader pass).
 - [ ] **N12**: Update the page title, meta tags and favicon. Apply the sound decision from L4.

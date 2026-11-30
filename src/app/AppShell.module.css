@@ -59,6 +59,8 @@
 .footer {
   position: sticky;
   bottom: 0;
+  /* Above anything the screens raise, such as checkboxes over their card's click area. */
+  z-index: 10;
   padding: var(--space-3) var(--pad);
   border-top: 1px solid var(--rule);
   background: var(--paper);

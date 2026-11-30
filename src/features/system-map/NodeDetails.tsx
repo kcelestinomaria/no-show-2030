@@ -1,9 +1,8 @@
 import { systemNodes } from '../../content/actors';
-import { actorsFor } from '../../domain/selectors';
+import { actorsFor, actionNumber, actionTitle } from '../../domain/selectors';
 import type { Action, Option } from '../../domain/types';
 import { Chip } from '../../ui/Chip';
 import { Icon } from '../../ui/Icon';
-import { actionNumber, actionTitle } from './actionLabels';
 import styles from './NodeDetails.module.css';
 
 export interface NodeDetailsProps {

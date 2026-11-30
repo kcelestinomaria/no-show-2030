@@ -1,0 +1,98 @@
+.fieldset {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  margin-bottom: var(--space-3);
+  padding: 0;
+  font-family: var(--display);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.list {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: start;
+  gap: var(--space-1) var(--space-3);
+  height: 100%;
+  padding: var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  background: var(--paper-hi);
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.15s;
+}
+
+.item:hover {
+  border-color: var(--rule-strong);
+}
+
+.item:has(.box:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Chosen: a solid outline as well as the tick, so it does not rely on colour. */
+.checked {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+/* Above the label's card-wide click area, so the checkbox gets its own clicks. */
+.box {
+  position: relative;
+  z-index: 1;
+  grid-row: span 2;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+.box:focus-visible {
+  outline: none;
+}
+
+.label {
+  display: grid;
+  gap: var(--space-1);
+  cursor: pointer;
+}
+
+/* The whole card toggles the checkbox. */
+.label::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.description {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+@media (min-width: 900px) {
+  .list {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

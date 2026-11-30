@@ -1,8 +1,7 @@
 import { baseline } from '../../content/baseline';
-import type { MapLink } from '../../domain/selectors';
+import { actionNumber, actionTitle, type MapLink } from '../../domain/selectors';
 import type { Option } from '../../domain/types';
 import { Icon } from '../../ui/Icon';
-import { actionNumber, actionTitle } from './actionLabels';
 import type { Point } from './geometry';
 import { statusIcon } from './MapLink';
 import styles from './SystemMap.module.css';

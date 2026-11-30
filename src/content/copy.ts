@@ -70,6 +70,31 @@ export const strategy = {
   keep: 'Keep my choices',
 } as const;
 
+/** Screen C. Headings follow the brief's three parts. */
+export const actionsScreen = {
+  title: 'Make your moves',
+  lead: (strategyTitle: string) =>
+    `Choose one or more of the three possible actions within ${strategyTitle}. The actors and the map update as you choose.`,
+  actionsHeading: 'Possible actions',
+  actionLabel: (n: number) => `Action ${n}`,
+  actorsHeading: 'Relevant actors and their roles',
+  actorsEmpty: 'Choose an action to see who is involved and what they do.',
+  mapHeading: 'System relationship map',
+  mapLead:
+    'Today’s relationships stay on the map. The links your actions add or change are highlighted. Select a node to see its role.',
+} as const;
+
+/** Screen D. */
+export const consequencesScreen = {
+  title: 'Test your future',
+  lead: 'The potential consequences of your chosen actions. Each one is tagged with the action behind it and the events it depends on.',
+  chosenLabel: 'Your actions',
+  dependsOn: 'Depends on',
+  beneficiaries: 'Who benefits',
+  unintendedEffects: 'Unintended effects',
+  tryAnother: 'Try another strategy',
+} as const;
+
 export const eventTime = {
   title: 'A date is not a future. An event is.',
   intro:

@@ -3,6 +3,7 @@ import type {
   BaselineRelationship,
   Consequence,
   ConsequenceCategory,
+  Option,
   Relationship,
 } from './types';
 
@@ -109,4 +110,13 @@ export function consequencesFor(
     }
   }
   return groups;
+}
+
+/** An action's place in its strategy (1, 2 or 3), used as a short tag. 0 if not found. */
+export function actionNumber(option: Option, actionId: string): number {
+  return option.actions.findIndex((a) => a.id === actionId) + 1;
+}
+
+export function actionTitle(option: Option, actionId: string): string {
+  return option.actions.find((a) => a.id === actionId)?.title ?? actionId;
 }

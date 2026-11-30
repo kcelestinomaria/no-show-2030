@@ -12,10 +12,10 @@ export interface ScreenHeaderProps {
 /** The top of every screen: the screen's one h1, with an optional eyebrow and lead. */
 export function ScreenHeader({ eyebrow, title, children }: ScreenHeaderProps) {
   return (
-    <header className={styles.header}>
+    <div className={styles.header}>
       {eyebrow && <p className="eyebrow">{eyebrow}</p>}
       <h1 className={styles.title}>{title}</h1>
       {children && <div className={styles.lead}>{children}</div>}
-    </header>
+    </div>
   );
 }

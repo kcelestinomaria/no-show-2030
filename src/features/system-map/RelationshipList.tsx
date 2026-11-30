@@ -1,11 +1,16 @@
 import { useId, useMemo } from 'react';
 import { systemNodes } from '../../content/actors';
 import { baseline } from '../../content/baseline';
-import { buildSystemMap, type LinkStatus, type MapLink } from '../../domain/selectors';
+import {
+  buildSystemMap,
+  type LinkStatus,
+  type MapLink,
+  actionNumber,
+  actionTitle,
+} from '../../domain/selectors';
 import type { Action, Option } from '../../domain/types';
 import { Chip } from '../../ui/Chip';
 import { Icon } from '../../ui/Icon';
-import { actionNumber, actionTitle } from './actionLabels';
 import { statusIcon } from './MapLink';
 import styles from './RelationshipList.module.css';
 

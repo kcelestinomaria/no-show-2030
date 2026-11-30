@@ -1,7 +1,7 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { intro, leverage, strategy } from '../content/copy';
+import { actionsScreen, consequencesScreen, intro, leverage, strategy } from '../content/copy';
 import App from './App';
 
 const heading = () => screen.getByRole('heading', { level: 1 });
@@ -63,7 +63,7 @@ describe('App layout', () => {
     expect(window.location.hash).toBe('#/strategy?strategy=multimodal-logistics');
     expect(next()).toBeEnabled();
     await user.click(next());
-    expect(heading()).toHaveTextContent('Actions');
+    expect(heading()).toHaveTextContent(actionsScreen.title);
   });
 
   it('disables Next on Actions until an action is chosen', () => {
@@ -74,7 +74,7 @@ describe('App layout', () => {
 
   it('has no Next on the last step', () => {
     openAt('#/consequences?strategy=multimodal-logistics&actions=road-rail');
-    expect(heading()).toHaveTextContent('Consequences');
+    expect(heading()).toHaveTextContent(consequencesScreen.title);
     expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
   });
 
@@ -89,7 +89,7 @@ describe('App layout', () => {
   it('restarts from the beginning with nothing chosen', async () => {
     const user = userEvent.setup();
     openAt('#/consequences?strategy=multimodal-logistics&actions=road-rail');
-    await user.click(screen.getByRole('button', { name: 'Restart' }));
+    await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Restart' }));
     expect(heading()).toHaveTextContent(intro.title);
     expect(window.location.hash).toBe('#/intro');
   });
@@ -108,7 +108,7 @@ describe('App and the URL', () => {
 
   it('opens a shared link on its step, with its choices', () => {
     openAt('#/consequences?strategy=multimodal-logistics&actions=road-rail');
-    expect(heading()).toHaveTextContent('Consequences');
+    expect(heading()).toHaveTextContent(consequencesScreen.title);
   });
 
   it('corrects an invalid link in place, without a new history entry', () => {
@@ -124,6 +124,6 @@ describe('App and the URL', () => {
     browseTo('#/intro');
     expect(heading()).toHaveTextContent(intro.title);
     browseTo('#/actions?strategy=multimodal-logistics');
-    expect(heading()).toHaveTextContent('Actions');
+    expect(heading()).toHaveTextContent(actionsScreen.title);
   });
 });
