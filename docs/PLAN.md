@@ -33,18 +33,18 @@ Everyone is remote, so each handoff is written down, not spoken.
 
 Luke goes first because everything else reads his data. Work down the list in order.
 
-- [ ] **L1**: Tag the current `main` as `v1-campaign-game`. Move the 3D game into `legacy/src-3d/`. Remove `three` and `@types/three`. Create the empty folder skeleton from the [architecture section](#architecture-and-folder-structure).
-- [ ] **L2**: Add ESLint (typescript-eslint, react-hooks, jsx-a11y), Prettier, Vitest and Testing Library. Add npm scripts for lint, format, test and typecheck.
-- [ ] **L3**: Add the GitHub Actions CI workflow (typecheck, lint, test, build), a PR template and CODEOWNERS.
+- [x] **L1**: Tag the current `main` as `v1-campaign-game`. Move the 3D game into `legacy/src-3d/`. Remove `three` and `@types/three`. Create the empty folder skeleton from the [architecture section](#architecture-and-folder-structure).
+- [x] **L2**: Add ESLint (typescript-eslint, react-hooks, jsx-a11y), Prettier, Vitest and Testing Library. Add npm scripts for lint, format, test and typecheck.
+- [x] **L3**: Add the GitHub Actions CI workflow (typecheck, lint, test, build), a PR template and CODEOWNERS.
 - [x] **L4**: Settle the open product [decisions](#decisions) and record them in `docs/decisions/`. Done: see `docs/decisions/0001-product-decisions.md`.
-- [ ] **L5**: Write `domain/types.ts`, the shared data contract (Option, Action, Actor, SystemElement, Relationship, Consequence).
+- [x] **L5**: Write `domain/types.ts`, the shared data contract (Option, Action, Actor, SystemElement, Relationship, Consequence).
 - [ ] **L6**: Build the actor registry in `content/actors.ts`: canonical ids, names and categories. Map every name variant in the brief to one id.
 - [ ] **L7**: Write all four strategies into `content/options/`, one file each: Better Freight Utilisation, Multimodal Logistics, Flexible Freight Demand, Circular Vehicle Lifecycle.
 - [ ] **L8**: Write a short role for each actor in each of the 12 actions. The brief does not provide these.
-- [ ] **L9**: Write `content/baseline.ts`: today's relationships, as agreed in L4.
+- [x] **L9**: Write `content/baseline.ts`: today's relationships, as agreed in L4.
 - [ ] **L10**: Write the extra Screen D content agreed in L4 (for example beneficiaries and unintended effects).
 - [ ] **L11**: Write the intro, Screen A (leverage point and event-time philosophy) and reflection text in `content/copy.ts`.
-- [ ] **L12**: Write the three selectors in `domain/selectors.ts`, with unit tests:
+- [x] **L12**: Write the three selectors in `domain/selectors.ts`, with unit tests:
   - `actorsFor`: the actors across the chosen actions, without duplicates, each role tagged with its action.
   - `buildSystemMap`: merge links, remove duplicates (two-way aware), compare with the baseline, record which actions produced each link.
   - `consequencesFor`: consequences grouped into the four categories, each linked to its action.
