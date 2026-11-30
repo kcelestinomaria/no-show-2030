@@ -1,0 +1,49 @@
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.actor {
+  fill: var(--node-fill);
+  stroke: var(--node-stroke);
+}
+.element {
+  fill: var(--node-element-fill);
+  stroke: var(--node-stroke);
+}
+
+.line {
+  stroke-linecap: round;
+}
+.existing {
+  stroke: var(--link-existing);
+  stroke-width: 1.5;
+}
+.changed {
+  stroke: var(--link-changed);
+  stroke-width: 3;
+}
+.new {
+  stroke: var(--link-new);
+  stroke-width: 2;
+  stroke-dasharray: 7 5;
+}
+
+.changedIcon {
+  color: var(--link-changed);
+}
+.newIcon {
+  color: var(--link-new);
+}
