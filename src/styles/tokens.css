@@ -1,0 +1,134 @@
+/*
+ * Design tokens. Components read these; nothing else sets colours, fonts or radii.
+ * Taken from the 3D game's stylesheet (legacy/src-3d/styles.css) and extended for v2:
+ * link-status colours for the system map, and a dark theme.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --paper: #f6f1e8;
+  --paper-hi: #fbf8f2;
+  --paper-lo: #ece5d8;
+  --page: #efe7d8;
+
+  /* Text and lines */
+  --ink: #1a1814;
+  --ink-2: #4a453c;
+  --ink-3: #6f685b;
+  --ink-4: #b5ad9e;
+  --rule: rgba(26, 24, 20, 0.12);
+  --rule-strong: rgba(26, 24, 20, 0.5);
+  --on-ink: #f6f1e8;
+
+  /* Accent and state */
+  --accent: #2f6f6a;
+  --accent-soft: rgba(47, 111, 106, 0.12);
+  --warm: #b0651f;
+  --warm-soft: rgba(176, 101, 31, 0.13);
+  --danger: #a8402f;
+  --ok: #2f7a45;
+
+  /* System map: link status. Each one also has its own line style and badge. */
+  --link-existing: #8a8274;
+  --link-changed: var(--warm);
+  --link-new: var(--accent);
+  --node-fill: var(--paper-hi);
+  --node-element-fill: var(--paper-lo);
+  --node-stroke: rgba(26, 24, 20, 0.35);
+  --node-hero-fill: var(--ink);
+  --node-hero-text: var(--on-ink);
+
+  /* Event states (Screen D) */
+  --event-thin: #2c4c7c;
+  --event-adjacent: #a8741c;
+  --event-motion: #2f7a45;
+
+  /* Type */
+  --display: 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --sans: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'Geist Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.75rem;
+  --text-2xl: 2.5rem;
+
+  /* Space, shape, motion */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --r: 14px;
+  --r-sm: 9px;
+  --r-pill: 999px;
+  --shadow:
+    0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 12px 40px -12px rgba(40, 30, 15, 0.28),
+    0 2px 6px rgba(40, 30, 15, 0.08);
+  --shadow-sm: 0 1px 2px rgba(40, 30, 15, 0.1);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --focus: var(--ink);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --paper: #23201b;
+    --paper-hi: #2b2822;
+    --paper-lo: #1c1a16;
+    --page: #171512;
+    --ink: #f1ebdf;
+    --ink-2: #cfc7b8;
+    --ink-3: #a39b8c;
+    --ink-4: #6f685b;
+    --rule: rgba(241, 235, 223, 0.12);
+    --rule-strong: rgba(241, 235, 223, 0.5);
+    --on-ink: #1a1814;
+    --accent: #6fbdb5;
+    --accent-soft: rgba(111, 189, 181, 0.16);
+    --warm: #e6a25a;
+    --warm-soft: rgba(230, 162, 90, 0.16);
+    --danger: #e0806e;
+    --ok: #7cc48e;
+    --link-existing: #8f877a;
+    --node-stroke: rgba(241, 235, 223, 0.35);
+    --event-thin: #8fb0e6;
+    --event-adjacent: #e6b45a;
+    --event-motion: #7cc48e;
+    --shadow: 0 12px 40px -12px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #23201b;
+  --paper-hi: #2b2822;
+  --paper-lo: #1c1a16;
+  --page: #171512;
+  --ink: #f1ebdf;
+  --ink-2: #cfc7b8;
+  --ink-3: #a39b8c;
+  --ink-4: #6f685b;
+  --rule: rgba(241, 235, 223, 0.12);
+  --rule-strong: rgba(241, 235, 223, 0.5);
+  --on-ink: #1a1814;
+  --accent: #6fbdb5;
+  --accent-soft: rgba(111, 189, 181, 0.16);
+  --warm: #e6a25a;
+  --warm-soft: rgba(230, 162, 90, 0.16);
+  --danger: #e0806e;
+  --ok: #7cc48e;
+  --link-existing: #8f877a;
+  --node-stroke: rgba(241, 235, 223, 0.35);
+  --event-thin: #8fb0e6;
+  --event-adjacent: #e6b45a;
+  --event-motion: #7cc48e;
+  --shadow: 0 12px 40px -12px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
