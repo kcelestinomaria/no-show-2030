@@ -50,8 +50,21 @@ export function SystemMap({ option, actions, selectedNodeId, onSelectNode }: Sys
     return counts;
   }, [map]);
 
+  // A node or link removed from under the pointer or focus gets no mouseleave or
+  // blur event. Forget it when the map changes, or the whole map would stay dimmed
+  // around a node that is gone, and a returning link would come back highlighted.
+  const [seenMap, setSeenMap] = useState(map);
+  if (seenMap !== map) {
+    setSeenMap(map);
+    const present = new Set(map.nodeIds);
+    if (hoverNode && !present.has(hoverNode)) setHoverNode(null);
+    if (focusNode && !present.has(focusNode)) setFocusNode(null);
+    if (hoverLink && !map.links.some((l) => l.id === hoverLink)) setHoverLink(null);
+  }
+
   // What to emphasise: a hovered link, else a hovered, focused or selected node.
-  const activeNode = hoverNode ?? focusNode ?? selectedNodeId;
+  const onMap = (id: string | null) => (id && map.nodeIds.includes(id) ? id : null);
+  const activeNode = onMap(hoverNode) ?? onMap(focusNode) ?? onMap(selectedNodeId);
   const hoveredLink = geometry.links.find((l) => l.link.id === hoverLink) ?? null;
   const activeLinks = useMemo(() => {
     if (hoveredLink) return new Set([hoveredLink.link.id]);

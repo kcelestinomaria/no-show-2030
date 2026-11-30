@@ -152,6 +152,32 @@ describe('SystemMap: highlighting', () => {
   });
 });
 
+describe('SystemMap: stale hover', () => {
+  it('does not stay dimmed when the hovered node leaves the map', async () => {
+    mockMatchMedia(['(prefers-reduced-motion: reduce)']);
+    const user = userEvent.setup();
+    const { container, rerender } = render(<Harness option={bfu} actions={bfu.actions} />);
+    await user.hover(screen.getByRole('button', { name: /^Technology providers/ }));
+    // Untick the actions that use Technology providers: the node disappears under the pointer.
+    rerender(<Harness option={bfu} actions={bfu.actions.slice(1, 2)} />);
+    const dimmed = [...container.querySelectorAll('[class*="dim"]')];
+    expect(dimmed).toHaveLength(0);
+  });
+
+  it('drops a hovered link that leaves, so it does not come back highlighted', async () => {
+    mockMatchMedia(['(prefers-reduced-motion: reduce)']);
+    const user = userEvent.setup();
+    const { container, rerender } = render(<Harness option={bfu} actions={bfu.actions} />);
+    const link = [...linkEls(container)].find((g) =>
+      g.getAttribute('data-link-id')!.includes('pay service fees'),
+    )!;
+    await user.hover(link);
+    rerender(<Harness option={bfu} actions={bfu.actions.slice(0, 1)} />);
+    rerender(<Harness option={bfu} actions={bfu.actions} />);
+    expect(container.querySelector('[class*="tooltip"]')).toBeNull();
+  });
+});
+
 describe('SystemMap: animation', () => {
   it('keeps a removed link briefly for its exit animation, then drops it', async () => {
     const { container, rerender } = render(<Harness option={bfu} actions={bfu.actions} />);
