@@ -16,7 +16,8 @@
   /* Text and lines */
   --ink: #1a1814;
   --ink-2: #4a453c;
-  --ink-3: #6f685b;
+  /* Darkened from #6f685b for 4.5:1 contrast on every light surface (N11). */
+  --ink-3: #675f53;
   --ink-4: #b5ad9e;
   --rule: rgba(26, 24, 20, 0.12);
   --rule-strong: rgba(26, 24, 20, 0.5);
@@ -42,8 +43,9 @@
 
   /* Event states (Screen D) */
   --event-thin: #2c4c7c;
-  --event-adjacent: #a8741c;
-  --event-motion: #2f7a45;
+  /* Darkened for 4.5:1 contrast on chip backgrounds (N11). */
+  --event-adjacent: #7d5410;
+  --event-motion: #236137;
 
   /* Type */
   --display: 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;

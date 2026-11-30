@@ -17,21 +17,35 @@ const MARGIN = 12;
  * on Escape, blur (tapping elsewhere) or pointer leave. The text is kept out of the layout, so it never
  * crowds the screen it explains.
  */
+/** Where the tip goes for a trigger: below it, or above when there is no room below. */
+function place(trigger: HTMLElement) {
+  const r = trigger.getBoundingClientRect();
+  const up = r.bottom + 180 > window.innerHeight && r.top > 180;
+  const left = Math.min(
+    Math.max(MARGIN, r.left + r.width / 2 - WIDTH / 2),
+    window.innerWidth - WIDTH - MARGIN,
+  );
+  return { left: Math.max(MARGIN, left), top: up ? r.top - GAP : r.bottom + GAP, up };
+}
+
+const inView = (el: HTMLElement) => {
+  const r = el.getBoundingClientRect();
+  return r.bottom > 0 && r.top < window.innerHeight;
+};
+
 export function InfoTip({ label, children }: InfoTipProps) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState({ left: 0, top: 0, up: false });
+  // The tip renders inside the trigger's landmark (main, header or footer), so screen
+  // readers and axe find it in a region. It is position: fixed, so this does not move it.
+  const [host, setHost] = useState<Element | null>(null);
   const ref = useRef<HTMLButtonElement>(null);
   const id = useId();
 
   useLayoutEffect(() => {
     if (!open || !ref.current) return;
-    const r = ref.current.getBoundingClientRect();
-    const up = r.bottom + 180 > window.innerHeight && r.top > 180;
-    const left = Math.min(
-      Math.max(MARGIN, r.left + r.width / 2 - WIDTH / 2),
-      window.innerWidth - WIDTH - MARGIN,
-    );
-    setPos({ left: Math.max(MARGIN, left), top: up ? r.top - GAP : r.bottom + GAP, up });
+    setPos(place(ref.current));
+    setHost(ref.current.closest('main, header, footer') ?? document.body);
   }, [open]);
 
   useEffect(() => {
@@ -39,7 +53,13 @@ export function InfoTip({ label, children }: InfoTipProps) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
-    const onScroll = () => setOpen(false);
+    // Tabbing to the trigger scrolls it into view, so a scroll must not close the tip:
+    // it follows its trigger, and closes only when the trigger leaves the screen.
+    const onScroll = () => {
+      const trigger = ref.current;
+      if (trigger && inView(trigger)) setPos(place(trigger));
+      else setOpen(false);
+    };
     window.addEventListener('keydown', onKey);
     window.addEventListener('scroll', onScroll, true);
     return () => {
@@ -67,6 +87,7 @@ export function InfoTip({ label, children }: InfoTipProps) {
         <span aria-hidden="true">i</span>
       </button>
       {open &&
+        host &&
         createPortal(
           <span
             id={id}
@@ -76,7 +97,7 @@ export function InfoTip({ label, children }: InfoTipProps) {
           >
             {children}
           </span>,
-          document.body,
+          host,
         )}
     </>
   );

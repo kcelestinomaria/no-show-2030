@@ -18,7 +18,10 @@ export function ActionChecklist({ option, chosen, onToggle }: ActionChecklistPro
   const prefix = useId();
   return (
     <fieldset className={styles.fieldset}>
-      <legend className={styles.legend}>{actionsScreen.actionsHeading}</legend>
+      {/* A heading inside the legend, so heading navigation reaches the checklist too. */}
+      <legend className={styles.legend}>
+        <h2 className={styles.heading}>{actionsScreen.actionsHeading}</h2>
+      </legend>
       <ul className={styles.list}>
         {option.actions.map((action, i) => {
           const checked = chosen.some((a) => a.id === action.id);

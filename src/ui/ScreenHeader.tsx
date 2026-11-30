@@ -14,7 +14,10 @@ export function ScreenHeader({ eyebrow, title, children }: ScreenHeaderProps) {
   return (
     <div className={styles.header}>
       {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-      <h1 className={styles.title}>{title}</h1>
+      {/* Focusable from script only: the app moves focus here on a new step. */}
+      <h1 className={styles.title} tabIndex={-1}>
+        {title}
+      </h1>
       {children && <div className={styles.lead}>{children}</div>}
     </div>
   );

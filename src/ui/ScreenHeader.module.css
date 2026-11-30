@@ -9,6 +9,11 @@
   font-size: var(--text-xl);
 }
 
+/* Focus lands here on a new step so screen readers announce the screen; it is not a control. */
+.title:focus {
+  outline: none;
+}
+
 .lead {
   display: grid;
   gap: var(--space-3);

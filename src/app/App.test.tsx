@@ -41,7 +41,7 @@ describe('App layout', () => {
     openAt();
     await user.click(start());
     expect(heading()).toHaveTextContent(leverage.title);
-    expect(screen.getByRole('main')).toHaveFocus();
+    expect(heading()).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(heading()).toHaveTextContent(intro.title);
   });

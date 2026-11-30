@@ -21,7 +21,7 @@ export function NodeDetails({ nodeId, option, actions, onClose }: NodeDetailsPro
   return (
     <section className={styles.panel} aria-label={`About ${name}`}>
       <header className={styles.header}>
-        <h4 className={styles.name}>{name}</h4>
+        <h3 className={styles.name}>{name}</h3>
         <button type="button" className={styles.close} onClick={onClose} aria-label="Close">
           <Icon name="close" size={14} />
         </button>

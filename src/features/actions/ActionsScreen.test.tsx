@@ -33,6 +33,14 @@ describe('ActionsScreen: possible actions', () => {
     });
   });
 
+  it('gives the checklist a heading, so heading navigation reaches it', () => {
+    setup();
+    const heading = screen.getByRole('heading', { level: 2, name: actionsScreen.actionsHeading });
+    expect(screen.getByRole('group', { name: actionsScreen.actionsHeading })).toContainElement(
+      heading,
+    );
+  });
+
   it('ticks the chosen actions', () => {
     setup([swapping]);
     expect(screen.getByRole('checkbox', { name: /Battery-Swapping/ })).toBeChecked();

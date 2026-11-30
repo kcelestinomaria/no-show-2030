@@ -85,8 +85,8 @@ Nuh starts when Celestine's handoff note is posted, and finishes the job. Work d
 - [x] **N7**: Build Screen C: the action checklist, the actor panel with roles, and Celestine's map driven by `buildSystemMap`.
 - [x] **N8**: Build Screen D: four category panels with an action tag on each item, the reflection panel, and "try another strategy" and restart.
 - [x] **N9**: Write flow tests: a full walk through the game, and Next stays disabled until a choice is made.
-- [ ] **N10**: Responsive check at 360, 768 and 1280px wide.
-- [ ] **N11**: Accessibility check of the whole app (axe, keyboard only, a quick screen-reader pass).
+- [x] **N10**: Responsive check at 360, 768 and 1280px wide.
+- [x] **N11**: Accessibility check of the whole app (axe, keyboard only, a quick screen-reader pass).
 - [ ] **N12**: Update the page title, meta tags and favicon. Apply the sound decision from L4.
 - [ ] **N13**: Rewrite the README: the concept, the flow, how the content is structured, and how to add an action.
 - [ ] **N14**: Deploy a preview, playtest with 2–3 people outside the team, and fix the top issues.

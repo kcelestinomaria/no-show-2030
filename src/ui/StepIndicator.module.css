@@ -89,3 +89,18 @@ button.inner:hover {
     width: 8px;
   }
 }
+
+/* Small phones: tighter spacing, so the longest current label ("Consequences") fits at 320px. */
+@media (max-width: 400px) {
+  .list {
+    gap: 2px;
+  }
+  .step + .step::before {
+    width: 6px;
+    margin-right: 2px;
+  }
+  .inner {
+    gap: 4px;
+    padding: 0 4px 0 2px;
+  }
+}

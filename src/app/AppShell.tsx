@@ -18,13 +18,15 @@ export function AppShell() {
   const blocker = nextBlocker(state);
   const reasonId = useId();
 
-  // On a new step, move focus to the top of the new screen, as a page load would.
+  // On a new step, move focus to the new screen's heading, so a screen reader announces
+  // it and Tab continues from the top of the screen. The main area is the fallback.
   const main = useRef<HTMLElement>(null);
   const shownStep = useRef(state.step);
   useEffect(() => {
     if (shownStep.current === state.step) return;
     shownStep.current = state.step;
-    main.current?.focus();
+    const heading = main.current?.querySelector<HTMLElement>('h1[tabindex]');
+    (heading ?? main.current)?.focus();
   }, [state.step]);
 
   return (

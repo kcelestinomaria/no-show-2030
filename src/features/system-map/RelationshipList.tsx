@@ -40,9 +40,9 @@ export function RelationshipList({ option, actions }: RelationshipListProps) {
         const headingId = `${prefix}-${status}`;
         return (
           <section key={status} aria-labelledby={headingId} className={styles.group}>
-            <h4 id={headingId} className={styles.heading}>
+            <h3 id={headingId} className={styles.heading}>
               {title} <span className={styles.count}>{links.length}</span>
-            </h4>
+            </h3>
             <ul className={styles.items}>
               {links.map((link) => (
                 <Row key={link.id} link={link} option={option} />
