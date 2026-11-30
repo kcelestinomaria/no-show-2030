@@ -1,4 +1,12 @@
 import type { Option } from '../../domain/types';
+import { betterFreightUtilisation } from './better-freight-utilisation';
+import { circularVehicleLifecycle } from './circular-vehicle-lifecycle';
+import { flexibleFreightDemand } from './flexible-freight-demand';
+import { multimodalLogistics } from './multimodal-logistics';
 
-// Add each strategy file here as it is written (L7).
-export const options: readonly Option[] = [];
+export const options: readonly Option[] = [
+  betterFreightUtilisation,
+  multimodalLogistics,
+  flexibleFreightDemand,
+  circularVehicleLifecycle,
+];
