@@ -49,28 +49,28 @@ Luke goes first because everything else reads his data. Work down the list in or
   - `buildSystemMap`: merge links, remove duplicates (two-way aware), compare with the baseline, record which actions produced each link.
   - `consequencesFor`: consequences grouped into the four categories, each linked to its action.
 - [x] **L13**: Write the content-integrity tests: every actor id exists, each option has exactly 3 actions, every action has at least 1 consequence per category, and ids are unique.
-- [ ] **L14**: Hand off to Celestine.
+- [x] **L14**: Hand off to Celestine.
 
 ## 2. Celestine: shared UI and the system map
 
 Celestine starts when Luke's handoff note is posted. Work down the list in order.
 
-- [ ] **C1**: Pull `styles/tokens.css` and `styles/base.css` out of the old stylesheet (`legacy/src-3d/styles.css`). Let the page scroll.
-- [ ] **C2**: Port the info tooltip, icons and Kbd into `ui/` with no old game imports.
-- [ ] **C3**: Build the shared UI pieces: Button, Card, Chip, StepIndicator.
-- [ ] **C4**: Choose the map layout approach (a fixed position table or a force-directed layout). Record the choice in `docs/decisions/`.
-- [ ] **C5**: Build a dev-only map preview page that renders the map for any strategy and set of actions. It is used for building and checking the map, and is left out of the production build.
-- [ ] **C6**: Build the node component, with different shapes for actors and system elements.
-- [ ] **C7**: Build the link component: curved paths, arrowheads, two-way markers, and labels that do not overlap.
-- [ ] **C8**: Write the layout and fit it to the viewport. Only render the nodes in the current map.
-- [ ] **C9**: Style existing, changed and new links differently, using line style and a badge as well as colour.
-- [ ] **C10**: Add interactions: hovering or focusing a node highlights its links and dims the rest. Hovering a link shows its label and source actions. Selecting a node shows that actor's role.
-- [ ] **C11**: Animate links in and out as actions are toggled, and switch it off when reduced motion is set.
-- [ ] **C12**: Build the legend and the text version of the map (a relationship list).
-- [ ] **C13**: Make it work on narrow screens: the list first, with a toggle to open the map.
-- [ ] **C14**: In the preview page, check all 28 combinations (4 strategies × 7 non-empty action sets) for overlapping nodes or labels.
-- [ ] **C15**: Write component tests: the right number of nodes and links for a given map, and the keyboard focus order.
-- [ ] **C16**: Hand off to Nuh.
+- [x] **C1**: Pull `styles/tokens.css` and `styles/base.css` out of the old stylesheet (`legacy/src-3d/styles.css`). Let the page scroll.
+- [x] **C2**: Port the info tooltip, icons and Kbd into `ui/` with no old game imports.
+- [x] **C3**: Build the shared UI pieces: Button, Card, Chip, StepIndicator.
+- [x] **C4**: Choose the map layout approach (a fixed position table or a force-directed layout). Record the choice in `docs/decisions/`. Done: a fixed table per strategy, see `docs/decisions/0002-map-layout.md`.
+- [x] **C5**: Build a dev-only map preview page that renders the map for any strategy and set of actions. It is used for building and checking the map, and is left out of the production build.
+- [x] **C6**: Build the node component, with different shapes for actors and system elements.
+- [x] **C7**: Build the link component: curved paths, arrowheads, two-way markers, and labels that do not overlap.
+- [x] **C8**: Write the layout and fit it to the viewport. Only render the nodes in the current map.
+- [x] **C9**: Style existing, changed and new links differently, using line style and a badge as well as colour.
+- [x] **C10**: Add interactions: hovering or focusing a node highlights its links and dims the rest. Hovering a link shows its label and source actions. Selecting a node shows that actor's role.
+- [x] **C11**: Animate links in and out as actions are toggled, and switch it off when reduced motion is set.
+- [x] **C12**: Build the legend and the text version of the map (a relationship list).
+- [x] **C13**: Make it work on narrow screens: the list first, with a toggle to open the map.
+- [x] **C14**: In the preview page, check all 28 combinations (4 strategies × 7 non-empty action sets) for overlapping nodes or labels.
+- [x] **C15**: Write component tests: the right number of nodes and links for a given map, and the keyboard focus order.
+- [x] **C16**: Hand off to Nuh.
 
 ## 3. Nuh: screens, wiring and release
 
