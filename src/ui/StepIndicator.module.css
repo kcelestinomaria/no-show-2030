@@ -1,0 +1,91 @@
+.nav {
+  min-width: 0;
+}
+
+.list {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+/* The line between steps. */
+.step + .step::before {
+  content: '';
+  flex: none;
+  width: 16px;
+  height: 1px;
+  margin-right: var(--space-1);
+  background: var(--rule-strong);
+}
+
+.inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+button.inner:hover {
+  background: var(--paper-lo);
+  color: var(--ink);
+}
+
+.dot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 50%;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.done .inner {
+  color: var(--ink-2);
+}
+.done .dot {
+  border-color: var(--ink-2);
+}
+
+.current .inner {
+  color: var(--ink);
+  font-weight: 600;
+}
+.current .dot {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+/* Narrow screens: numbers only, except for the current step. */
+@media (max-width: 720px) {
+  .step:not(.current) .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .step + .step::before {
+    width: 8px;
+  }
+}

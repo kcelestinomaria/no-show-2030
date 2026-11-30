@@ -1,0 +1,251 @@
+.wrap {
+  position: relative;
+  width: 100%;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font-family: var(--sans);
+  user-select: none;
+}
+
+/* ── Links ── */
+
+.link {
+  --c: var(--link-existing);
+  transition: opacity 0.2s;
+  animation: fade-in 0.4s var(--ease) both;
+}
+.link.changed,
+.label.changed,
+.badge.changed,
+.arrow.changed {
+  --c: var(--link-changed);
+}
+.link.new,
+.label.new,
+.badge.new,
+.arrow.new {
+  --c: var(--link-new);
+}
+
+.line {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  transition: stroke-width 0.15s;
+}
+.changed .line {
+  stroke-width: 3;
+}
+.new .line {
+  stroke-width: 2;
+  stroke-dasharray: 7 5;
+}
+
+.hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  pointer-events: stroke;
+}
+
+.arrow {
+  --c: var(--link-existing);
+  fill: var(--c);
+}
+
+.active .line {
+  stroke-width: 2.5;
+}
+.changed.active .line {
+  stroke-width: 4;
+}
+
+.dim {
+  opacity: 0.18;
+}
+
+.leaving {
+  opacity: 0 !important;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+
+/* ── Labels and badges ── */
+
+.label,
+.badge {
+  --c: var(--link-existing);
+  transition: opacity 0.2s;
+  animation: fade-in 0.4s var(--ease) both;
+}
+
+.label rect {
+  fill: var(--paper-hi);
+  stroke: color-mix(in srgb, var(--c) 55%, transparent);
+  stroke-width: 1;
+}
+.label.existing rect {
+  stroke: var(--rule);
+}
+.label text {
+  fill: var(--ink);
+}
+.label.existing text {
+  fill: var(--ink-2);
+}
+.labelIcon {
+  color: var(--c);
+}
+
+.badge circle {
+  fill: var(--c);
+  stroke: var(--paper-hi);
+  stroke-width: 2;
+}
+.badge {
+  color: var(--paper-hi);
+}
+
+/* ── Nodes ── */
+
+.node {
+  cursor: pointer;
+  outline: none;
+  transition: opacity 0.2s;
+  animation: pop-in 0.35s var(--ease) both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.shape {
+  fill: var(--node-fill);
+  stroke: var(--node-stroke);
+  stroke-width: 1.25;
+  transition:
+    stroke 0.15s,
+    stroke-width 0.15s;
+}
+.element .shape {
+  fill: var(--node-element-fill);
+}
+.hero .shape {
+  fill: var(--node-hero-fill);
+  stroke: var(--node-hero-fill);
+}
+
+.nodeText {
+  fill: var(--ink);
+  font-weight: 500;
+  text-anchor: middle;
+  pointer-events: none;
+}
+.element .nodeText {
+  fill: var(--ink-2);
+}
+.hero .nodeText {
+  fill: var(--node-hero-text);
+  font-weight: 650;
+}
+
+.node:hover .shape,
+.node.active .shape {
+  stroke: var(--ink);
+  stroke-width: 1.75;
+}
+.node.selected .shape {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+.node:focus-visible .shape {
+  stroke: var(--focus);
+  stroke-width: 3;
+  stroke-dasharray: none;
+}
+.hero.selected .shape,
+.hero:focus-visible .shape {
+  stroke: var(--warm);
+}
+
+/* ── Tooltip ── */
+
+.tooltip {
+  position: absolute;
+  z-index: 5;
+  width: max-content;
+  max-width: min(300px, 80vw);
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: var(--ink);
+  color: var(--on-ink);
+  box-shadow: var(--shadow);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 14px));
+  animation: fade-in 0.12s var(--ease);
+}
+.tooltip[data-below='true'] {
+  transform: translate(-50%, 14px);
+}
+.tooltipSentence b {
+  font-weight: 650;
+}
+.tooltipMuted {
+  opacity: 0.75;
+}
+.tooltipMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 6px;
+  font-size: var(--text-xs);
+}
+.tooltipStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--mono);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+/* Status colours blended towards the tooltip text colour, readable in both themes. */
+.tooltipStatus[data-status='new'] {
+  color: color-mix(in srgb, var(--link-new) 45%, var(--on-ink));
+}
+.tooltipStatus[data-status='changed'] {
+  color: color-mix(in srgb, var(--link-changed) 45%, var(--on-ink));
+}
+.tooltipAction {
+  opacity: 0.85;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link,
+  .label,
+  .badge,
+  .node,
+  .tooltip {
+    animation: none;
+  }
+}

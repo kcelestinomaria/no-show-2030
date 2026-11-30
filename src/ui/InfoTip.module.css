@@ -1,0 +1,58 @@
+.trigger {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  margin: 0 2px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-3);
+  font-family: var(--display);
+  font-size: 11px;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: 0.1em;
+  cursor: help;
+  transition: color 0.15s;
+}
+
+/* A bigger touch target than the visible dot. */
+.trigger::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+}
+
+.trigger:hover,
+.trigger:focus-visible,
+.trigger[aria-expanded='true'] {
+  color: var(--ink);
+}
+
+.tip {
+  position: fixed;
+  z-index: 100;
+  padding: 10px 13px;
+  border-radius: 11px;
+  background: var(--ink);
+  color: var(--on-ink);
+  box-shadow: var(--shadow);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  pointer-events: none;
+  animation: in 0.14s var(--ease);
+}
+
+.up {
+  transform: translateY(-100%);
+}
+
+@keyframes in {
+  from {
+    opacity: 0;
+  }
+}

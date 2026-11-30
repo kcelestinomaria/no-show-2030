@@ -1,0 +1,58 @@
+.view {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.toggle {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-pill);
+  background: var(--paper-lo);
+}
+
+.toggleButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.toggleButton:hover {
+  color: var(--ink);
+}
+.on {
+  background: var(--paper-hi);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+
+/* On narrow screens the map keeps a readable size and scrolls sideways. */
+.scroller {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-radius: var(--r);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+}
+
+.canvas {
+  /* Map text scales with this width: 760px keeps 12px labels at about 9.5px. */
+  min-width: 760px;
+  padding: var(--space-2);
+}
