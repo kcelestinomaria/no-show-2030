@@ -1,9 +1,9 @@
 import { CONSEQUENCE_CATEGORIES } from './types';
-import type { Option, Relationship, SystemNode } from './types';
+import type { BaselineRelationship, Option, Relationship, SystemNode } from './types';
 
 export interface GameContent {
   nodes: readonly SystemNode[];
-  baseline: readonly Relationship[];
+  baseline: readonly BaselineRelationship[];
   options: readonly Option[];
 }
 
@@ -25,8 +25,10 @@ export function findContentProblems({ nodes, baseline, options }: GameContent): 
   const nodeIds = new Set(nodes.map((n) => n.id));
   const actorIds = new Set(nodes.filter((n) => n.kind === 'actor').map((n) => n.id));
 
+  const baselineIds = new Set(baseline.map((b) => b.id));
   const checkLinks = (links: readonly Relationship[], where: string) => {
-    for (const { from, to, label } of links) {
+    for (const { from, to, label, changes } of links) {
+      check(!changes || baselineIds.has(changes), `${where}: unknown baseline link "${changes}"`);
       for (const id of [from, to]) check(nodeIds.has(id), `${where}: unknown node "${id}"`);
       check(from !== to, `${where}: "${from}" links to itself`);
       checkText(label, `${where}: link label`);
@@ -42,6 +44,10 @@ export function findContentProblems({ nodes, baseline, options }: GameContent): 
     'node name',
   );
   for (const node of nodes) checkText(node.name, node.id);
+  checkUnique(
+    baseline.map((b) => b.id),
+    'baseline id',
+  );
   checkLinks(baseline, 'baseline');
 
   const actions = options.flatMap((o) => o.actions);
@@ -60,6 +66,7 @@ export function findContentProblems({ nodes, baseline, options }: GameContent): 
 
   for (const option of options) {
     checkText(option.title, `${option.id} title`);
+    checkText(option.focus, `${option.id} focus`);
     checkText(option.summary, `${option.id} summary`);
     check(
       option.actions.length === ACTIONS_PER_OPTION,
@@ -108,6 +115,15 @@ export function findContentProblems({ nodes, baseline, options }: GameContent): 
     for (const text of [...action.beneficiaries, ...action.unintendedEffects]) {
       checkText(text, action.id);
     }
+  }
+
+  // The same event must be in the same state wherever it appears.
+  const states = new Map<string, string>();
+  for (const { label, state } of actions.flatMap((a) =>
+    a.consequences.flatMap((c) => c.dependsOn),
+  )) {
+    check((states.get(label) ?? state) === state, `event "${label}" has two states`);
+    states.set(label, state);
   }
 
   return problems;

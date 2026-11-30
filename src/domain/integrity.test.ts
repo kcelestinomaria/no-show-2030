@@ -3,6 +3,7 @@ import { systemNodes } from '../content/actors';
 import { baseline } from '../content/baseline';
 import { options } from '../content/options';
 import { findContentProblems, type GameContent } from './integrity';
+import { actorsFor, buildSystemMap, consequencesFor } from './selectors';
 import { CONSEQUENCE_CATEGORIES, type Action, type Option } from './types';
 
 describe('game content', () => {
@@ -14,8 +15,44 @@ describe('game content', () => {
     expect(baseline).toHaveLength(5);
   });
 
-  // Waiting for L7. Turn into a real test once the strategies are written.
-  it.todo('has exactly four strategies');
+  it('has the four strategies in the order of the brief', () => {
+    expect(options.map((o) => o.title)).toEqual([
+      'Better Freight Utilisation',
+      'Multimodal Logistics',
+      'Flexible Freight Demand',
+      'Circular Vehicle Lifecycle',
+    ]);
+  });
+
+  it('merges cleanly for all 28 strategy and action combinations', () => {
+    const known = new Set(systemNodes.map((n) => n.id));
+    for (const option of options) {
+      for (let mask = 1; mask < 8; mask++) {
+        const chosen = option.actions.filter((_, i) => mask & (1 << i));
+        const { links, nodeIds } = buildSystemMap(chosen, baseline);
+        expect(new Set(links.map((l) => l.id)).size).toBe(links.length);
+        expect(nodeIds.filter((id) => !known.has(id))).toEqual([]);
+        expect(links.some((l) => l.status === 'new')).toBe(true);
+        expect(Object.values(consequencesFor(chosen)).flat()).toHaveLength(chosen.length * 4);
+        expect(actorsFor(chosen).flatMap((a) => a.roles)).toHaveLength(
+          chosen.reduce((n, a) => n + a.actors.length, 0),
+        );
+      }
+    }
+  });
+
+  it('uses every registered node', () => {
+    const used = new Set([
+      ...baseline.flatMap((l) => [l.from, l.to]),
+      ...options.flatMap((o) =>
+        o.actions.flatMap((a) => [
+          ...a.actors.map((x) => x.actorId),
+          ...a.relationships.flatMap((l) => [l.from, l.to]),
+        ]),
+      ),
+    ]);
+    expect(systemNodes.map((n) => n.id).filter((id) => !used.has(id))).toEqual([]);
+  });
 });
 
 describe('findContentProblems', () => {
@@ -45,6 +82,7 @@ describe('findContentProblems', () => {
       {
         id: 'o',
         title: 'O',
+        focus: 'O',
         summary: 'O',
         actions: [{ ...goodAction('a1'), ...first }, goodAction('a2'), goodAction('a3')],
         ...option,
@@ -71,7 +109,10 @@ describe('findContentProblems', () => {
     ],
     [
       'unknown baseline node',
-      { ...content(), baseline: [{ from: 'x', to: 'z', label: 'l', direction: 'one-way' }] },
+      {
+        ...content(),
+        baseline: [{ id: 'b', from: 'x', to: 'z', label: 'l', direction: 'one-way' }],
+      },
       'baseline: unknown node "z"',
     ],
     ['wrong action count', content({}, { actions: [goodAction('a1')] }), 'expected 3 actions'],
@@ -102,6 +143,25 @@ describe('findContentProblems', () => {
         consequences: goodAction('a1').consequences.map((c) => ({ ...c, dependsOn: [] })),
       }),
       'depends on no events',
+    ],
+    [
+      'unknown changed link',
+      content({
+        relationships: [
+          { from: 'x', to: 'hub', label: 'l', direction: 'one-way', changes: 'nope' },
+        ],
+      }),
+      'unknown baseline link "nope"',
+    ],
+    [
+      'event with two states',
+      content({
+        consequences: goodAction('a1').consequences.map((c) => ({
+          ...c,
+          dependsOn: [{ label: 'A pilot starts', state: 'thin' as const }],
+        })),
+      }),
+      'event "A pilot starts" has two states',
     ],
     ['empty text', content({ title: ' ' }), 'a1 title: text is empty'],
   ])('reports %s', (_, broken, message) => {
