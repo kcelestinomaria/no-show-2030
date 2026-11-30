@@ -1,5 +1,22 @@
-// The event-time text for Screen A, adapted from the README FAQ. The intro,
-// leverage point and reflection text are still to be added from the brief (L11).
+import type { ConsequenceCategory } from '../domain/types';
+
+// Event-time text is adapted from the README FAQ. Intro and leverage text come from the brief.
+export const intro = {
+  title: 'No-Show 2030: Can You Save Scania Without Selling More Trucks?',
+  paragraphs: [
+    'You are Scania’s new strategic leadership team.',
+    'Scania has invested heavily in electric long-haul trucks, but sales are below expectations. The company still needs to achieve its economic and carbon reduction targets.',
+    'Your challenge is to rethink Scania’s role in the freight transport system and explore new ways to create economic value without relying solely on selling more trucks or increasing road freight activity.',
+  ],
+} as const;
+
+export const leverage = {
+  title: 'Decoupling Economic Value Creation from Freight and Truck Sales Growth',
+  basis: 'Based on African Time Philosophy: event-based',
+  text: 'Scania cannot achieve its economic and environmental goals simply by setting future targets or producing more electric trucks. Real transformation requires changes in business activities, relationships, and the wider freight transport system.',
+  optionsIntro: 'There are four strategies you could use to intervene.',
+} as const;
+
 export const eventTime = {
   title: 'A date is not a future. An event is.',
   intro:
@@ -24,4 +41,21 @@ export const eventTime = {
     'The event-time idea draws on the Kenyan philosopher John S. Mbiti, African Religions and Philosophy (1969).',
   caution:
     'This is one philosopher’s account, and others, such as Kwame Gyekye, have challenged it. Africa has many ideas of time, and both kinds of planning exist everywhere. It has nothing to do with the stereotype of “African time” as being late.',
+} as const;
+
+export const consequenceCategories = {
+  economic: 'Economic Value',
+  environmental: 'Environmental Value',
+  system: 'System Changes',
+  risk: 'Risks and Trade-offs',
+} as const satisfies Record<ConsequenceCategory, string>;
+
+export const reflection = {
+  title: 'Can your choices achieve both economic and environmental goals?',
+  questions: [
+    'Where does Scania’s income come from now, if not from selling more trucks?',
+    'Which consequences depend on events that are still thin?',
+    'Which of those events can Scania start itself, and which belong to someone else?',
+    'Who benefits, and who carries the risk?',
+  ],
 } as const;
