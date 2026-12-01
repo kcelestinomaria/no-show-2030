@@ -1,20 +1,29 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { options } from '../../content/options';
 import type { Option } from '../../domain/types';
 import { SystemMap } from '../system-map';
-import { Drive } from './Drive';
+import { Drive, type DriveResult } from './Drive';
+import type { Mode } from './engine';
+import { RoomCards, RoomDone, RoomReady } from './Room';
 import { sfx } from './sfx';
 import { buildTown } from './town';
 import styles from './Play.module.css';
 
 // Truck Town: a drive-around game made from the system map. Separate from the main
 // four-screen journey and served at /play/.
+//
+// Two ways in. "Play" is the simple game: drive, deliver, build roads. "Who shows up?"
+// is the provotype for a room: the audience holds the companies' cards and decides, at
+// every drop-off, whether their company shows up for Scania's new future.
 
 type Screen =
   | { name: 'start' }
-  | { name: 'pick' }
-  | { name: 'drive'; option: Option; run: number }
-  | { name: 'done'; option: Option; stars: number };
+  | { name: 'pick'; mode: Mode }
+  | { name: 'ready'; option: Option }
+  | { name: 'cards'; option: Option }
+  | { name: 'drive'; option: Option; mode: Mode; run: number }
+  | { name: 'done'; option: Option; stars: number }
+  | { name: 'roomDone'; option: Option; result: DriveResult };
 
 /** A friendly name and picture for each strategy's town. */
 const TOWN_LOOK: Record<string, { emoji: string; kid: string; color: string }> = {
@@ -26,32 +35,91 @@ const TOWN_LOOK: Record<string, { emoji: string; kid: string; color: string }> =
 
 export function PlayApp() {
   const [screen, setScreen] = useState<Screen>({ name: 'start' });
+  // Each screen starts at the top.
+  useEffect(() => {
+    window.scrollTo?.(0, 0);
+  }, [screen.name]);
+  const drive = (option: Option, mode: Mode) =>
+    setScreen({ name: 'drive', option, mode, run: Date.now() });
 
-  if (screen.name === 'start') return <Start onPlay={() => setScreen({ name: 'pick' })} />;
-  if (screen.name === 'pick') {
-    return <Pick onPick={(option) => setScreen({ name: 'drive', option, run: Date.now() })} />;
+  switch (screen.name) {
+    case 'start':
+      return (
+        <Start
+          onPlay={() => setScreen({ name: 'pick', mode: 'play' })}
+          onRoom={() => setScreen({ name: 'pick', mode: 'room' })}
+        />
+      );
+    case 'pick':
+      return (
+        <Pick
+          room={screen.mode === 'room'}
+          onBack={() => setScreen({ name: 'start' })}
+          onPick={(option) =>
+            screen.mode === 'room' ? setScreen({ name: 'ready', option }) : drive(option, 'play')
+          }
+        />
+      );
+    case 'ready':
+      return (
+        <RoomReady
+          option={screen.option}
+          onStart={() => drive(screen.option, 'room')}
+          onCards={() => setScreen({ name: 'cards', option: screen.option })}
+          onBack={() => setScreen({ name: 'pick', mode: 'room' })}
+        />
+      );
+    case 'cards':
+      return (
+        <RoomCards
+          option={screen.option}
+          onBack={() => setScreen({ name: 'ready', option: screen.option })}
+        />
+      );
+    case 'drive':
+      return (
+        <DriveScreen
+          key={screen.run}
+          option={screen.option}
+          mode={screen.mode}
+          onHome={() =>
+            setScreen(
+              screen.mode === 'room'
+                ? { name: 'ready', option: screen.option }
+                : { name: 'pick', mode: 'play' },
+            )
+          }
+          onDone={(result) =>
+            setScreen(
+              screen.mode === 'room'
+                ? { name: 'roomDone', option: screen.option, result }
+                : { name: 'done', option: screen.option, stars: result.stars },
+            )
+          }
+        />
+      );
+    case 'roomDone':
+      return (
+        <RoomDone
+          option={screen.option}
+          result={screen.result}
+          onAgain={() => drive(screen.option, 'room')}
+          onHome={() => setScreen({ name: 'start' })}
+        />
+      );
+    case 'done':
+      return (
+        <Done
+          option={screen.option}
+          stars={screen.stars}
+          onAgain={() => drive(screen.option, 'play')}
+          onPick={() => setScreen({ name: 'pick', mode: 'play' })}
+        />
+      );
   }
-  if (screen.name === 'drive') {
-    return (
-      <DriveScreen
-        key={screen.run}
-        option={screen.option}
-        onHome={() => setScreen({ name: 'pick' })}
-        onDone={(stars) => setScreen({ name: 'done', option: screen.option, stars })}
-      />
-    );
-  }
-  return (
-    <Done
-      option={screen.option}
-      stars={screen.stars}
-      onAgain={() => setScreen({ name: 'drive', option: screen.option, run: Date.now() })}
-      onPick={() => setScreen({ name: 'pick' })}
-    />
-  );
 }
 
-function Start({ onPlay }: { onPlay: () => void }) {
+function Start({ onPlay, onRoom }: { onPlay: () => void; onRoom: () => void }) {
   return (
     <main className={styles.menu}>
       <h1 className={styles.title}>
@@ -94,6 +162,9 @@ function Start({ onPlay }: { onPlay: () => void }) {
       >
         ▶ Play
       </button>
+      <button type="button" className={styles.roomEntry} onClick={onRoom}>
+        👥 Who shows up? <span>Play it with a room</span>
+      </button>
       <a className={styles.back} href="/">
         Back to the main game
       </a>
@@ -101,10 +172,18 @@ function Start({ onPlay }: { onPlay: () => void }) {
   );
 }
 
-function Pick({ onPick }: { onPick: (o: Option) => void }) {
+function Pick({
+  room,
+  onPick,
+  onBack,
+}: {
+  room: boolean;
+  onPick: (o: Option) => void;
+  onBack: () => void;
+}) {
   return (
     <main className={styles.menu}>
-      <h1 className={styles.subtitle}>Pick a town</h1>
+      <h1 className={styles.subtitle}>{room ? 'Which future does Scania try?' : 'Pick a town'}</h1>
       <ul className={styles.towns}>
         {options.map((o) => {
           const look = TOWN_LOOK[o.id] ?? { emoji: '🏙️', kid: o.title, color: '#adb5bd' };
@@ -129,21 +208,26 @@ function Pick({ onPick }: { onPick: (o: Option) => void }) {
           );
         })}
       </ul>
+      <button type="button" className={styles.linkButton} onClick={onBack}>
+        ← Back
+      </button>
     </main>
   );
 }
 
 function DriveScreen({
   option,
+  mode,
   onHome,
   onDone,
 }: {
   option: Option;
+  mode: Mode;
   onHome: () => void;
-  onDone: (stars: number) => void;
+  onDone: (result: DriveResult) => void;
 }) {
   const town = useMemo(() => buildTown(option), [option]);
-  return <Drive town={town} onHome={onHome} onDone={onDone} />;
+  return <Drive town={town} mode={mode} onHome={onHome} onDone={onDone} />;
 }
 
 function Done({

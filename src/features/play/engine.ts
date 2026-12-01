@@ -2,6 +2,14 @@ import { BUILDING_RADIUS, type Building, type Mission, type Town } from './town'
 
 // The game rules, as pure functions: `step` takes the state and the player's input and
 // returns the next state plus what happened, so the rules can be tested without a screen.
+//
+// Two modes. In "play" every delivery just works. In "room" (the provotype, "Who shows
+// up?") the truck stops at each drop-off and the company there decides, out loud,
+// whether it shows up. A no-show leaves a broken road. A changed relationship can let
+// today's relationship fade.
+
+export type Mode = 'play' | 'room';
+export type Outcome = 'showed-up' | 'no-show';
 
 export interface Truck {
   x: number;
@@ -27,6 +35,7 @@ export interface Car {
 }
 
 export interface GameState {
+  mode: Mode;
   truck: Truck;
   cars: Car[];
   /** Index into `town.stars` of the ones still there. */
@@ -36,6 +45,12 @@ export interface GameState {
   carrying: boolean;
   /** Road ids built so far, on top of today's roads. */
   built: string[];
+  /** Room mode: the truck has arrived and waits for the company's answer. */
+  asking: boolean;
+  /** Room mode: the answer for each mission id. */
+  outcomes: Record<string, Outcome>;
+  /** Room mode: ids of today's relationships that the room let fade. */
+  faded: string[];
   done: boolean;
   time: number;
 }
@@ -50,6 +65,8 @@ export type GameEvent =
   | { type: 'star'; x: number; y: number }
   | { type: 'pickup'; mission: Mission }
   | { type: 'deliver'; mission: Mission }
+  | { type: 'ask'; mission: Mission }
+  | { type: 'refuse'; mission: Mission }
   | { type: 'bump'; x: number; y: number }
   | { type: 'done' };
 
@@ -105,12 +122,13 @@ function newCar(town: Town, roadId: string, i: number): Car {
   return car;
 }
 
-export function newGame(town: Town): GameState {
+export function newGame(town: Town, mode: Mode = 'play'): GameState {
   const start = town.buildings.find((b) => b.id === 'scania') ?? town.buildings[0];
   const cars = town.roads
     .filter((r) => r.status === 'existing')
     .map((r, i) => newCar(town, r.id, i));
   return {
+    mode,
     truck: { x: start.x, y: start.y + REACH + 10, angle: -Math.PI / 2, vx: 0, vy: 0 },
     cars,
     starsLeft: town.stars.map(() => true),
@@ -118,6 +136,9 @@ export function newGame(town: Town): GameState {
     mission: 0,
     carrying: false,
     built: [],
+    asking: false,
+    outcomes: {},
+    faded: [],
     done: town.missions.length === 0,
     time: 0,
   };
@@ -140,6 +161,8 @@ export function step(
     time: prev.time + dt,
   };
   const t = s.truck;
+  // While a company decides, the truck waits.
+  if (s.asking) input = { dx: 0, dy: 0 };
 
   // Drive: steer straight toward where the player points. Easy for small hands.
   const len = Math.hypot(input.dx, input.dy);
@@ -212,22 +235,59 @@ export function step(
       if (!s.carrying) {
         s.carrying = true;
         events.push({ type: 'pickup', mission });
+      } else if (s.mode === 'room') {
+        if (!s.asking) {
+          s.asking = true;
+          t.vx = 0;
+          t.vy = 0;
+          events.push({ type: 'ask', mission });
+        }
       } else {
-        s.carrying = false;
-        s.mission += 1;
-        if (!s.built.includes(mission.roadId)) {
-          s.built.push(mission.roadId);
-          const road = town.roads.find((r) => r.id === mission.roadId);
-          if (road && road.status !== 'existing') s.cars.push(newCar(town, road.id, s.cars.length));
-        }
-        events.push({ type: 'deliver', mission });
-        if (s.mission >= town.missions.length) {
-          s.done = true;
-          events.push({ type: 'done' });
-        }
+        finish(town, s, mission, 'showed-up', events);
       }
     }
   }
 
   return { state: s, events };
+}
+
+function finish(town: Town, s: GameState, mission: Mission, outcome: Outcome, events: GameEvent[]) {
+  s.carrying = false;
+  s.asking = false;
+  s.mission += 1;
+  if (s.mode === 'room') s.outcomes = { ...s.outcomes, [mission.id]: outcome };
+  if (outcome === 'showed-up') {
+    if (!s.built.includes(mission.roadId)) {
+      s.built.push(mission.roadId);
+      const road = town.roads.find((r) => r.id === mission.roadId);
+      if (road && road.status !== 'existing') s.cars.push(newCar(town, road.id, s.cars.length));
+    }
+    events.push({ type: 'deliver', mission });
+  } else {
+    events.push({ type: 'refuse', mission });
+  }
+  if (s.mission >= town.missions.length) {
+    s.done = true;
+    events.push({ type: 'done' });
+  }
+}
+
+/** Room mode: the company at the drop-off answers. */
+export function decide(
+  town: Town,
+  prev: GameState,
+  outcome: Outcome,
+): { state: GameState; events: GameEvent[] } {
+  const mission = town.missions[prev.mission];
+  if (!prev.asking || !mission) return { state: prev, events: [] };
+  const s: GameState = { ...prev, built: [...prev.built], cars: prev.cars.map((c) => ({ ...c })) };
+  const events: GameEvent[] = [];
+  finish(town, s, mission, outcome, events);
+  return { state: s, events };
+}
+
+/** Room mode: lets one of today's relationships fade (hospicing). */
+export function fade(prev: GameState, baselineId: string): GameState {
+  if (prev.faded.includes(baselineId)) return prev;
+  return { ...prev, faded: [...prev.faded, baselineId] };
 }

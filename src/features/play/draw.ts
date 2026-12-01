@@ -101,13 +101,48 @@ function emoji(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
  * How a road looks so far: today's roads are grey, and a road turns green (new) or
  * orange (changed) once a delivery has added a relationship to it. Null: not built yet.
  */
-function roadLook(town: Town, s: GameState, roadId: string) {
+export type RoadKind = 'road' | 'broken' | 'faded';
+
+export function roadLook(
+  town: Town,
+  s: GameState,
+  roadId: string,
+): { edge: string; mini: string; kind: RoadKind; refused: boolean } | null {
   const road = town.roads.find((r) => r.id === roadId)!;
   const done = town.missions.slice(0, s.mission).filter((m) => m.roadId === roadId);
-  if (done.some((m) => m.status === 'changed')) return { edge: '#ff922b', mini: '#ff922b' };
-  if (done.length > 0) return { edge: '#20c997', mini: '#12b886' };
-  if (road.status === 'existing') return { edge: '#d9d2c3', mini: '#868e96' };
+  const showed = done.filter((m) => s.outcomes[m.id] !== 'no-show');
+  const refused = done.some((m) => s.outcomes[m.id] === 'no-show');
+  const alive = road.baselineIds.filter((id) => !s.faded.includes(id));
+  if (showed.some((m) => m.status === 'changed'))
+    return { edge: '#ff922b', mini: '#ff922b', kind: 'road', refused };
+  if (showed.length > 0) return { edge: '#20c997', mini: '#12b886', kind: 'road', refused };
+  if (alive.length > 0) return { edge: '#d9d2c3', mini: '#868e96', kind: 'road', refused };
+  if (road.baselineIds.length > 0)
+    return { edge: '#d9d2c3', mini: '#ced4da', kind: 'faded', refused };
+  if (refused) return { edge: '#e03131', mini: '#e03131', kind: 'broken', refused };
   return null;
+}
+
+function drawBroken(ctx: CanvasRenderingContext2D, a: Building, b: Building) {
+  ctx.lineCap = 'butt';
+  ctx.strokeStyle = 'rgba(224, 49, 49, 0.85)';
+  ctx.lineWidth = 22;
+  ctx.setLineDash([60, 46]);
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function drawMarker(ctx: CanvasRenderingContext2D, a: Building, b: Building, text: string) {
+  const x = (a.x + b.x) / 2;
+  const y = (a.y + b.y) / 2;
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(x, y, 30, 0, Math.PI * 2);
+  ctx.fill();
+  emoji(ctx, text, x, y, 36);
 }
 
 function drawRoad(ctx: CanvasRenderingContext2D, a: Building, b: Building, edge: string) {
@@ -239,6 +274,7 @@ export function drawFrame(
   particles: Particle[],
   cam: Camera,
   view: { w: number; h: number },
+  opts: { minimap?: boolean } = {},
 ) {
   const t = s.time;
   ctx.save();
@@ -278,7 +314,25 @@ export function drawFrame(
   // Roads: today's, then the ones built by deliveries.
   for (const r of town.roads) {
     const look = roadLook(town, s, r.id);
-    if (look) drawRoad(ctx, building(town, r.a), building(town, r.b), look.edge);
+    if (!look) continue;
+    const a = building(town, r.a);
+    const b = building(town, r.b);
+    if (look.kind === 'broken') drawBroken(ctx, a, b);
+    else {
+      ctx.globalAlpha = look.kind === 'faded' ? 0.3 : 1;
+      drawRoad(ctx, a, b, look.edge);
+      ctx.globalAlpha = 1;
+    }
+  }
+  // Markers on top: a no-show and a faded relationship are named on the road itself.
+  for (const r of town.roads) {
+    const look = roadLook(town, s, r.id);
+    if (!look) continue;
+    const a = building(town, r.a);
+    const b = building(town, r.b);
+    if (look.refused || look.kind === 'broken') drawMarker(ctx, a, b, '🚫');
+    else if (look.kind === 'faded' || r.baselineIds.some((id) => s.faded.includes(id)))
+      drawMarker(ctx, a, b, '🍂');
   }
 
   for (const tree of scenery.trees)
@@ -353,7 +407,7 @@ export function drawFrame(
     }
   }
 
-  drawMinimap(ctx, town, s, view);
+  if (opts.minimap !== false) drawMinimap(ctx, town, s, view);
 }
 
 function drawMinimap(
@@ -384,10 +438,12 @@ function drawMinimap(
     const b = building(town, r.b);
     ctx.strokeStyle = look.mini;
     ctx.lineWidth = 4;
+    ctx.setLineDash(look.kind === 'broken' ? [5, 4] : []);
     ctx.beginPath();
     ctx.moveTo(x0 + a.x * k, y0 + a.y * k);
     ctx.lineTo(x0 + b.x * k, y0 + b.y * k);
     ctx.stroke();
+    ctx.setLineDash([]);
   }
   const goal = target(town, s);
   for (const b of town.buildings) {

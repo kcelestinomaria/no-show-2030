@@ -23,6 +23,8 @@ export interface Road {
   a: string;
   b: string;
   status: LinkStatus;
+  /** Ids of today's (baseline) relationships on this road. */
+  baselineIds: string[];
 }
 
 export interface Mission {
@@ -33,6 +35,10 @@ export interface Mission {
   label: string;
   status: Exclude<LinkStatus, 'existing'>;
   roadId: string;
+  /** Who is asked to show up for this relationship (room mode). */
+  decider: string;
+  /** For a changed relationship: today's relationship it replaces. */
+  replaces?: { id: string; from: string; to: string; label: string };
 }
 
 export interface Town {
@@ -109,6 +115,17 @@ function colorFor(id: string): string {
   return node?.kind === 'actor' ? CATEGORY_COLOR[node.category] : ELEMENT_COLOR;
 }
 
+/**
+ * Who has to show up for a relationship. Scania asks, so it is the other side; when
+ * Scania is not involved, the side that has to act (`from`). Only actors decide: a
+ * facility or outcome hands the choice to the actor at the other end.
+ */
+export function deciderFor(from: string, to: string): string {
+  const isActor = (id: string) => systemNodes.find((n) => n.id === id)?.kind === 'actor';
+  const order = from === 'scania' ? [to, from] : to === 'scania' ? [from, to] : [from, to];
+  return order.find((id) => id !== 'scania' && isActor(id)) ?? order.find(isActor) ?? from;
+}
+
 const pairId = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
 /** A small seeded random number generator, so a town is the same every time. */
@@ -142,9 +159,11 @@ export function buildTown(option: Option): Town {
   for (const link of map.links) {
     const id = pairId(link.from, link.to);
     const road = roads.get(id);
-    if (!road) roads.set(id, { id, a: link.from, b: link.to, status: link.status });
+    if (!road)
+      roads.set(id, { id, a: link.from, b: link.to, status: link.status, baselineIds: [] });
     else if (link.status === 'existing') road.status = 'existing';
   }
+  for (const b of baseline) roads.get(pairId(b.from, b.to))?.baselineIds.push(b.id);
 
   const missions: Mission[] = map.links
     .filter((l) => l.status !== 'existing')
@@ -155,6 +174,8 @@ export function buildTown(option: Option): Town {
       label: l.label,
       status: l.status as Mission['status'],
       roadId: pairId(l.from, l.to),
+      decider: deciderFor(l.from, l.to),
+      replaces: l.changes ? baseline.find((b) => b.id === l.changes) : undefined,
     }));
 
   const width = layout.width * SCALE + MARGIN * 2;
