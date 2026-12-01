@@ -1,0 +1,466 @@
+/* Truck Town. Big, bright and round: made for small hands and first readers. */
+
+.menu {
+  min-height: 100vh;
+  padding: 32px 16px 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  text-align: center;
+  background: linear-gradient(180deg, #a5d8ff 0%, #d0ebff 45%, #b2f2bb 100%);
+  color: #1a1814;
+}
+
+.title {
+  font-size: clamp(2.6rem, 9vw, 4.5rem);
+  font-weight: 800;
+  color: #1c3d5a;
+  text-shadow: 0 4px 0 #fff;
+}
+
+.subtitle {
+  font-size: clamp(2rem, 7vw, 3rem);
+  font-weight: 800;
+  color: #1c3d5a;
+  text-shadow: 0 3px 0 #fff;
+}
+
+.lead {
+  font-size: clamp(1.1rem, 3.5vw, 1.4rem);
+  font-weight: 600;
+  color: #24425e;
+}
+
+.howTo {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 220px));
+  gap: 16px;
+  counter-reset: how;
+}
+
+.howStep {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 22px 14px 18px;
+  background: #fff;
+  border-radius: 28px;
+  box-shadow: 0 6px 0 rgba(28, 61, 90, 0.18);
+  font-size: 0.95rem;
+  color: #4a453c;
+  counter-increment: how;
+}
+
+.howStep::before {
+  content: counter(how);
+  position: absolute;
+  top: -12px;
+  left: -8px;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffd43b;
+  color: #1a1814;
+  font-weight: 800;
+  font-size: 1.2rem;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.15);
+}
+
+.howStep strong {
+  font-size: 1.35rem;
+  color: #1a1814;
+}
+
+.howEmoji {
+  font-size: 3.6rem;
+  line-height: 1;
+}
+
+.extra {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #24425e;
+}
+
+.play,
+.secondary {
+  min-width: 220px;
+  padding: 18px 40px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 1.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.play {
+  background: #40c057;
+  color: #fff;
+  box-shadow: 0 8px 0 #2b8a3e;
+}
+
+.secondary {
+  background: #fff;
+  color: #1c3d5a;
+  box-shadow: 0 8px 0 rgba(28, 61, 90, 0.25);
+}
+
+.play:hover,
+.secondary:hover {
+  transform: translateY(-2px) scale(1.03);
+}
+
+.play:active,
+.secondary:active {
+  transform: translateY(4px);
+}
+
+.play:focus-visible,
+.secondary:focus-visible,
+.town:focus-visible,
+.round:focus-visible,
+.horn:focus-visible {
+  outline: 5px solid #1c7ed6;
+  outline-offset: 4px;
+}
+
+.back {
+  color: #24425e;
+  font-weight: 600;
+}
+
+.towns {
+  list-style: none;
+  padding: 0;
+  width: min(100%, 860px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.town {
+  width: 100%;
+  min-height: 190px;
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 6px solid #fff;
+  border-radius: 32px;
+  background: var(--town);
+  color: #1a1814;
+  cursor: pointer;
+  box-shadow: 0 8px 0 rgba(28, 61, 90, 0.22);
+  transition: transform 0.12s ease;
+}
+
+.town:hover {
+  transform: translateY(-3px) rotate(-1deg);
+}
+
+.townEmoji {
+  font-size: 4rem;
+  line-height: 1;
+}
+
+.townKid {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.townReal {
+  font-size: 0.9rem;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+/* Driving */
+
+.drive {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #86cf72;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.hudTop {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.hudTop > * {
+  pointer-events: auto;
+}
+
+.hudButtons {
+  display: flex;
+  gap: 8px;
+}
+
+.round {
+  width: 54px;
+  height: 54px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  font-size: 1.6rem;
+  cursor: pointer;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.18);
+}
+
+.mission {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 10px;
+  max-width: 520px;
+  padding: 10px 20px;
+  background: #fff;
+  border-radius: 28px;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.16);
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: #1a1814;
+  text-align: center;
+}
+
+.missionIcon {
+  font-size: 1.8rem;
+}
+
+.dots {
+  flex-basis: 100%;
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+}
+
+.dot,
+.dotOn {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #dee2e6;
+}
+
+.dotOn {
+  background: #40c057;
+}
+
+.starCount {
+  padding: 10px 18px;
+  background: #fff;
+  border-radius: 999px;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: #1a1814;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.18);
+  white-space: nowrap;
+}
+
+.toast {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92vw, 480px);
+  padding: 14px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: #fff;
+  border: 5px solid #ffd43b;
+  border-radius: 26px;
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.16);
+  color: #1a1814;
+  text-align: center;
+  pointer-events: none;
+  animation: pop 0.35s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.toastRoute {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 10px;
+  font-weight: 800;
+  font-size: 1.1rem;
+}
+
+.toastLabel {
+  font-size: 1.05rem;
+  color: #4a453c;
+}
+
+.chipNew,
+.chipChanged {
+  padding: 3px 14px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: #fff;
+}
+
+.chipNew {
+  background: #0ca678;
+}
+
+.chipChanged {
+  background: #e8590c;
+}
+
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: 36px;
+  transform: translateX(-50%);
+  padding: 12px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 24px;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: #1a1814;
+  pointer-events: none;
+  animation: bob 1.2s ease-in-out infinite;
+}
+
+.hintKeys {
+  font-size: 1.8rem;
+}
+
+.horn {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  width: 86px;
+  height: 86px;
+  border: 6px solid #fff;
+  border-radius: 50%;
+  background: #ffd43b;
+  font-size: 2.6rem;
+  cursor: pointer;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.2);
+}
+
+.horn:active {
+  transform: translateY(4px) scale(0.95);
+}
+
+/* Done */
+
+.mapCard {
+  width: min(100%, 1000px);
+  padding: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 6px solid #fff;
+  border-radius: 28px;
+  text-align: left;
+}
+
+.mapTitle {
+  margin-bottom: 8px;
+  font-size: 1.3rem;
+  text-align: center;
+}
+
+.doneButtons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+}
+
+@keyframes pop {
+  from {
+    transform: translateX(-50%) scale(0.6);
+    opacity: 0;
+  }
+}
+
+@keyframes bob {
+  50% {
+    transform: translateX(-50%) translateY(-8px);
+  }
+}
+
+@media (max-width: 640px) {
+  .howTo {
+    grid-template-columns: minmax(0, 320px);
+  }
+  .towns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .town {
+    min-height: 150px;
+  }
+  .mission {
+    font-size: 1rem;
+    padding: 8px 12px;
+  }
+  .round {
+    width: 46px;
+    height: 46px;
+    font-size: 1.3rem;
+  }
+  .starCount {
+    font-size: 1.1rem;
+    padding: 8px 12px;
+  }
+  .hudTop {
+    flex-wrap: wrap;
+  }
+  .mission {
+    order: 3;
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .toast {
+    bottom: 120px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .hint {
+    animation: none;
+  }
+  .play,
+  .secondary,
+  .town {
+    transition: none;
+  }
+}
