@@ -53,6 +53,8 @@ Open the address the terminal prints, usually **http://localhost:5173**. The pag
 
 While the dev server runs, **http://localhost:5173/dev/map-preview.html** shows the relationship map for any strategy and set of actions, with layout checks. It is for development only and is not part of the build.
 
+**http://localhost:5173/play/** is **Truck Town**, a simple driving game made from the same map, with a room mode for our provotype. See [its README](src/features/play/README.md).
+
 ---
 
 ## How the game works

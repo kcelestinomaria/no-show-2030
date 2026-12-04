@@ -1,0 +1,311 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { systemNodes } from '../../content/actors';
+import type { Option } from '../../domain/types';
+import { SystemMap } from '../system-map';
+import { drawFrame, makeScenery } from './draw';
+import type { Decision, DriveResult } from './Drive';
+import { buildTown, emojiFor, type Town } from './town';
+import styles from './Play.module.css';
+
+// "Who shows up?": Truck Town as a provotype for a room. The screens around the drive:
+// setting up, the printable role cards, and the town the room built.
+
+const QUESTION = 'Whose future has to show up for Scania’s to happen?';
+
+/** The companies that are asked to show up in this town, with their roles. */
+function deciders(option: Option, town: Town) {
+  const ids = [...new Set(town.missions.map((m) => m.decider))].filter((id) => id !== 'scania');
+  return ids.map((id) => ({
+    id,
+    name: systemNodes.find((n) => n.id === id)?.name ?? id,
+    emoji: emojiFor(id),
+    roles: option.actions.flatMap((a) =>
+      a.actors.filter((r) => r.actorId === id).map((r) => r.role),
+    ),
+    asks: town.missions.filter((m) => m.decider === id).length,
+  }));
+}
+
+export function RoomReady({
+  option,
+  onStart,
+  onCards,
+  onBack,
+}: {
+  option: Option;
+  onStart: () => void;
+  onCards: () => void;
+  onBack: () => void;
+}) {
+  const town = useMemo(() => buildTown(option), [option]);
+  const people = deciders(option, town);
+  return (
+    <main className={styles.menu}>
+      <h1 className={styles.subtitle}>Who shows up?</h1>
+      <p className={styles.lead}>{option.title}</p>
+
+      <ol className={styles.howTo} aria-label="How it works">
+        <li className={styles.howStep}>
+          <span className={styles.howEmoji} aria-hidden="true">
+            🃏
+          </span>
+          <strong>Hand out cards</strong>
+          <span>
+            {people.length} companies, one card each. A Scania guest drives. Experts get 💡.
+          </span>
+        </li>
+        <li className={styles.howStep}>
+          <span className={styles.howEmoji} aria-hidden="true">
+            ✅🚫
+          </span>
+          <strong>They decide</strong>
+          <span>At each stop, that company shows up or not, and says why.</span>
+        </li>
+        <li className={styles.howStep}>
+          <span className={styles.howEmoji} aria-hidden="true">
+            🗺️
+          </span>
+          <strong>See the town</strong>
+          <span>The roads the room built, and the ones it left broken.</span>
+        </li>
+      </ol>
+
+      <p className={styles.extra}>
+        {town.missions.length} decisions · about {Math.ceil((town.missions.length * 30) / 60)}{' '}
+        minutes
+      </p>
+
+      <div className={styles.doneButtons}>
+        <button type="button" className={styles.play} onClick={onStart}>
+          ▶ Start
+        </button>
+        <button type="button" className={styles.secondary} onClick={onCards}>
+          🖨 Role cards
+        </button>
+      </div>
+      <button type="button" className={styles.linkButton} onClick={onBack}>
+        ← Another future
+      </button>
+    </main>
+  );
+}
+
+export function RoomCards({ option, onBack }: { option: Option; onBack: () => void }) {
+  const town = useMemo(() => buildTown(option), [option]);
+  const people = deciders(option, town);
+  const ownAsks = town.missions.filter((m) => m.decider === 'scania').length;
+  return (
+    <main className={styles.cardsPage}>
+      <div className={styles.cardsBar}>
+        <button type="button" className={styles.linkButton} onClick={onBack}>
+          ← Back
+        </button>
+        <h1 className={styles.cardsTitle}>Role cards · {option.title}</h1>
+        <button type="button" className={styles.secondary} onClick={() => window.print()}>
+          🖨 Print
+        </button>
+      </div>
+      <ul className={styles.cards}>
+        <li className={`${styles.card} ${styles.cardScania}`}>
+          <span className={styles.cardEmoji} aria-hidden="true">
+            🏭
+          </span>
+          <h2>Scania</h2>
+          <p className={styles.cardRole}>You drive. You need the others to show up.</p>
+          {ownAsks > 0 && (
+            <p className={styles.cardAsks}>
+              You decide {ownAsks} {ownAsks === 1 ? 'time' : 'times'} about your own investments.
+            </p>
+          )}
+          <p className={styles.cardPrompt}>Your old way:</p>
+          <span className={styles.cardLine} />
+          <p className={styles.cardPrompt}>What you need from the others:</p>
+          <span className={styles.cardLine} />
+        </li>
+        {people.map((p) => (
+          <li key={p.id} className={styles.card}>
+            <span className={styles.cardEmoji} aria-hidden="true">
+              {p.emoji}
+            </span>
+            <h2>{p.name}</h2>
+            {p.roles[0] && <p className={styles.cardRole}>{p.roles[0]}</p>}
+            <p className={styles.cardAsks}>
+              Scania will ask you {p.asks} {p.asks === 1 ? 'time' : 'times'}.
+            </p>
+            <p className={styles.cardPrompt}>My 2030 goal:</p>
+            <span className={styles.cardLine} />
+            <p className={styles.cardPrompt}>I would no-show if…</p>
+            <span className={styles.cardLine} />
+          </li>
+        ))}
+        <li className={`${styles.card} ${styles.cardIlluminator}`}>
+          <span className={styles.cardEmoji} aria-hidden="true">
+            💡
+          </span>
+          <h2>Illuminator</h2>
+          <p className={styles.cardRole}>
+            Stop the game once. Name a cost nobody sees, or someone left out.
+          </p>
+        </li>
+      </ul>
+    </main>
+  );
+}
+
+/** The whole town at once, as the room left it. */
+function Overview({ town, result }: { town: Town; result: DriveResult }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const scenery = useMemo(() => makeScenery(town), [town]);
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const draw = () => {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const view = { w: canvas.clientWidth, h: canvas.clientHeight };
+      canvas.width = Math.round(view.w * dpr);
+      canvas.height = Math.round(view.h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const zoom = Math.min(view.w / town.width, view.h / town.height);
+      const cam = { x: town.width / 2, y: town.height / 2, zoom };
+      drawFrame(ctx, town, result.state, scenery, [], cam, view, { minimap: false });
+    };
+    draw();
+    window.addEventListener('resize', draw);
+    return () => window.removeEventListener('resize', draw);
+  }, [town, result, scenery]);
+  return (
+    <canvas
+      ref={ref}
+      className={styles.overview}
+      style={{ aspectRatio: `${town.width} / ${town.height}` }}
+      role="img"
+      aria-label="The whole town as the room left it. Green and orange roads showed up, red broken roads are no-shows, pale roads faded."
+    />
+  );
+}
+
+function toCsv(log: Decision[]): string {
+  const cell = (v: string | number | undefined) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const head = [
+    '#',
+    'Decided by',
+    'From',
+    'Relationship',
+    'To',
+    'Kind',
+    'Answer',
+    'Why',
+    'Let fade',
+  ];
+  const rows = log.map((d) =>
+    [
+      d.n,
+      d.decider,
+      d.from,
+      d.label,
+      d.to,
+      d.kind,
+      d.outcome === 'showed-up' ? 'Show up' : 'No-show',
+      d.why,
+      d.faded,
+    ]
+      .map(cell)
+      .join(','),
+  );
+  return [head.map(cell).join(','), ...rows].join('\r\n');
+}
+
+function download(option: Option, log: Decision[]) {
+  const blob = new Blob(['﻿' + toCsv(log)], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `who-shows-up-${option.id}-${new Date().toISOString().slice(0, 16).replace(':', '')}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function RoomDone({
+  option,
+  result,
+  onAgain,
+  onHome,
+}: {
+  option: Option;
+  result: DriveResult;
+  onAgain: () => void;
+  onHome: () => void;
+}) {
+  const town = useMemo(() => buildTown(option), [option]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const { log } = result;
+  const showed = log.filter((d) => d.outcome === 'showed-up').length;
+  const refused = log.length - showed;
+  const faded = log.filter((d) => d.faded).length;
+  const replaced = town.missions.filter((m) => m.replaces).length;
+
+  return (
+    <main className={styles.menu}>
+      <h1 className={styles.subtitle}>The town this room built</h1>
+      <ul className={styles.stats} aria-label="What the room decided">
+        <li className={styles.statYes}>✅ {showed} showed up</li>
+        <li className={styles.statNo}>🚫 {refused} no-shows</li>
+        <li className={styles.statFade}>
+          🍂 {faded} of {replaced} old {replaced === 1 ? 'way' : 'ways'} let go
+        </li>
+      </ul>
+
+      <section className={styles.mapCard} aria-label="The town">
+        <Overview town={town} result={result} />
+      </section>
+
+      <p className={styles.question}>{QUESTION}</p>
+
+      <section className={styles.logCard} aria-labelledby="log-title">
+        <div className={styles.logHead}>
+          <h2 id="log-title" className={styles.mapTitle}>
+            What the room said
+          </h2>
+          <button type="button" className={styles.linkButton} onClick={() => download(option, log)}>
+            ⬇ Download (CSV)
+          </button>
+        </div>
+        <ol className={styles.log}>
+          {log.map((d) => (
+            <li key={d.n} className={d.outcome === 'no-show' ? styles.logNo : styles.logYes}>
+              <span className={styles.logMark} aria-hidden="true">
+                {d.outcome === 'no-show' ? '🚫' : '✅'}
+              </span>
+              <span>
+                <strong>{d.decider}</strong>
+                {d.outcome === 'no-show' ? ' did not show up for ' : ' showed up for '}“{d.from}{' '}
+                {d.label} → {d.to}”{d.why && <span className={styles.logWhy}> “{d.why}”</span>}
+                {d.faded && <span className={styles.logFade}> 🍂 let go: {d.faded}</span>}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <details className={styles.planCard}>
+        <summary>The plan, if everyone had shown up</summary>
+        <SystemMap
+          option={option}
+          actions={option.actions}
+          selectedNodeId={selected}
+          onSelectNode={setSelected}
+        />
+      </details>
+
+      <div className={styles.doneButtons}>
+        <button type="button" className={styles.play} onClick={onAgain}>
+          ↻ Again
+        </button>
+        <button type="button" className={styles.secondary} onClick={onHome}>
+          🏠 Start
+        </button>
+      </div>
+    </main>
+  );
+}
