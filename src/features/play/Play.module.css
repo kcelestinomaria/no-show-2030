@@ -845,6 +845,16 @@
   color: #1c3d5a;
 }
 
+.cardSecret {
+  align-self: stretch;
+  padding: 6px 8px;
+  border: 1px dashed #8a7a55;
+  border-radius: 6px;
+  background: #fff8e1;
+  font-size: 0.85rem;
+  text-align: left;
+}
+
 .cardPrompt {
   align-self: stretch;
   margin-top: 6px;

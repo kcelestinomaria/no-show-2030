@@ -77,7 +77,7 @@ All numbers are in `src/model/params.ts` with a low, a high, a tier and a note. 
 - `band(ctx, log)` draws every parameter from its range 2,000 times: "62, likely 55 to 69".
 - `tornado(ctx, log)` lists the parameters that move the score most, each with its tier.
 
-Moving parameters from C to A or B is task C18.
+Moving parameters from C to A or B needs play data (C24); see EVIDENCE.md section 4.
 
 **Input cleaning.** `scoreRun` first cleans the log (`src/model/input.ts`): unknown relationships, second answers, out-of-range shares and times, and unknown infractions are ignored; the decider comes from the town. What it changed is returned in `Score.warnings`.
 
@@ -103,5 +103,7 @@ Moving parameters from C to A or B is task C18.
 
 ## 7. Not done yet
 
-- C18 (sources): every number above still needs a source or a range from evidence. The references in the plan not marked as checked are still unchecked.
-- C24 (calibration, expert panel, model card) and C25 (paper, IP) need play data and the team.
+- C18 (sources): done for the outside facts and structural references (see [EVIDENCE.md](EVIDENCE.md)). No source sets a parameter, so all parameters stay tier C until C24.
+- C20 (secret aims): on the printable role cards.
+- C24 (calibration, expert panel) needs play data and the team.
+- C25 (paper, IP): outlines in [PAPER-OUTLINE.md](PAPER-OUTLINE.md) and [IP-PLAN.md](IP-PLAN.md).

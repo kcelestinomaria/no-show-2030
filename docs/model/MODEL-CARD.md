@@ -65,6 +65,7 @@ So "more partners showing up is better" holds under every assumption we allow. "
 2. **Value units are counts, not measurements.** One unit of value per economic consequence, one of avoided emissions per environmental consequence, shared across the action's relationships. Each action in the content currently has one of each, so every action is worth the same. The model does not yet know that one action is worth more than another.
 3. **Reference values are in the denominator.** The scale (`shareRef`, `investment`, `footprint`) sets how big a score looks, not who ranks first. They show up as large variance shares for that reason, and they do not change the order of runs in the same town. They do change the number.
 4. **Rebound is extrapolated.** The only source found (Sorrell et al. 2009) is about household energy services in OECD countries and says the direct rebound is generally below 30%. We use 0 to 30% for freight. That is a judgement, not a finding.
+   **Sourced numbers do not move the score.** The model scales every score within its own town, so a whole-strategy emissions ratio would cancel out. The EEA/CE Delft figures back the direction of the planet value (rail emits about 18% of an HGV per tonne-km) and are in `src/model/evidence.ts`, but they are not parameters.
 5. **No parameter is calibrated.** Calibration needs play data (task C24). Until then every number is a stated assumption.
 6. **The room is small and self-selected.** A room is a handful of people playing roles. Their answers show how a group reasons about this system, not how real companies would act.
 7. **Time bonus and conduct need the engine.** The shot clock and the police are built and tested but not yet fed by the game, so today's scorecard has neither.
@@ -78,11 +79,11 @@ So "more partners showing up is better" holds under every assumption we allow. "
 
 ## Validation status
 
-| Kind                  | Status                                                                                  |
-| --------------------- | --------------------------------------------------------------------------------------- |
-| Internal consistency  | Done: tests above.                                                                      |
-| Sensitivity           | Done: tornado, variance-based importance, win rates.                                    |
-| Sources               | Partly done: see EVIDENCE.md. No source gives a model parameter directly yet.           |
-| Face validity         | **Not done.** Needs experts (the Illuminators) to read the equations and the scorecard. |
-| Backtest on analogues | **Not done.** Candidates: servitisation cases such as Rolls-Royce Power-by-the-Hour.    |
-| Calibration           | **Not done.** Needs play data.                                                          |
+| Kind                  | Status                                                                                                                                                                                                                                                                                              |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Internal consistency  | Done: tests above.                                                                                                                                                                                                                                                                                  |
+| Sensitivity           | Done: tornado, variance-based importance, win rates.                                                                                                                                                                                                                                                |
+| Sources               | Done for the outside facts: EEA/CE Delft freight emissions by mode and Eurostat empty running were read in full, and the structural references were confirmed by search (two book editions are flagged as not confirmed). No source sets a model parameter, by design (see EVIDENCE.md, section 3). |
+| Face validity         | **Not done.** Needs experts (the Illuminators) to read the equations and the scorecard.                                                                                                                                                                                                             |
+| Backtest on analogues | **Not done.** Candidates: servitisation cases such as Rolls-Royce Power-by-the-Hour.                                                                                                                                                                                                                |
+| Calibration           | **Not done.** Needs play data.                                                                                                                                                                                                                                                                      |
