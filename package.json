@@ -16,7 +16,14 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:status": "supabase status",
+    "db:env": "supabase status -o env",
+    "db:reset": "supabase db reset",
+    "db:new": "supabase migration new",
+    "db:lint": "supabase db lint --fail-on error"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

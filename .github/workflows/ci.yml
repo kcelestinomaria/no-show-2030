@@ -41,3 +41,27 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  database:
+    name: Database migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      # Postgres only: the rest of the stack is not needed to check migrations.
+      - name: Start the local database
+        run: npx supabase db start
+
+      - name: Apply every migration and the seed from scratch
+        run: npx supabase db reset
+
+      - name: Lint the schema
+        run: npm run db:lint
