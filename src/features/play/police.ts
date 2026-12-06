@@ -16,6 +16,8 @@ export interface Frame {
   collided: boolean;
   /** The horn was pressed in this frame. */
   honked: boolean;
+  /** Speed limit here, if there is one. Leave out and nobody is fined for speeding. */
+  limit?: number;
 }
 
 export type PatrolPhase = 'away' | 'chasing' | 'ticketing';
@@ -41,8 +43,7 @@ export const RULES = {
   /** More than this many honks inside the window is spamming. */
   hornLimit: 3,
   hornWindow: 4,
-  /** Over this speed for `speedingFor` seconds, on the road, is speeding. */
-  speedLimit: 520,
+  /** Over the frame's limit for `speedingFor` seconds, on the road, is speeding. */
   speedingFor: 2,
   /** The patrol comes after this many infractions inside `patrolWindow` seconds. */
   patrolAfter: 2,
@@ -83,8 +84,8 @@ export function createPolice(): Police {
         recent.push(f.t);
       };
 
-      // Off the road
-      if (f.onRoad) grassFor = 0;
+      // Off the road. Only while moving: a parked truck is not tearing up the grass.
+      if (f.onRoad || f.speed < RULES.stopSpeed) grassFor = 0;
       else {
         grassFor += f.dt;
         if (grassFor >= RULES.grassEvery) {
@@ -110,7 +111,7 @@ export function createPolice(): Police {
 
       // Speeding, on the road only (the grass already slows you down)
       sinceSpeeding += f.dt;
-      if (f.onRoad && f.speed > RULES.speedLimit) speedingFor += f.dt;
+      if (f.onRoad && f.limit !== undefined && f.speed > f.limit) speedingFor += f.dt;
       else speedingFor = 0;
       if (speedingFor >= RULES.speedingFor && sinceSpeeding >= RULES.speedingFor) {
         sinceSpeeding = 0;

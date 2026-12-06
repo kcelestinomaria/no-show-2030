@@ -26,6 +26,12 @@ describe('police', () => {
     expect(p.infractions().filter((i) => i.kind === 'grass')).toHaveLength(3);
   });
 
+  it('does not fine a parked truck for being on the grass', () => {
+    const p = createPolice();
+    for (let t = 0; t < 30; t += 0.5) p.step(frame(t, { onRoad: false, speed: 0 }));
+    expect(p.infractions()).toEqual([]);
+  });
+
   it('counts one collision per cooldown', () => {
     const p = createPolice();
     for (let t = 0; t < 1; t += 0.5) p.step(frame(t, { collided: true }));
@@ -40,13 +46,19 @@ describe('police', () => {
     expect(p.infractions().map((i) => i.kind)).toEqual(['horn']);
   });
 
+  it('does not fine speeding when there is no limit', () => {
+    const p = createPolice();
+    for (let t = 0; t < 5; t += 0.5) p.step(frame(t, { speed: 9999 }));
+    expect(p.infractions()).toEqual([]);
+  });
+
   it('fines speeding on the road, not on the grass', () => {
     const fast = createPolice();
-    for (let t = 0; t < 3; t += 0.5) fast.step(frame(t, { speed: RULES.speedLimit + 50 }));
+    for (let t = 0; t < 3; t += 0.5) fast.step(frame(t, { speed: 300, limit: 200 }));
     expect(fast.infractions().map((i) => i.kind)).toContain('speeding');
     const grass = createPolice();
     for (let t = 0; t < 1.5; t += 0.5)
-      grass.step(frame(t, { speed: RULES.speedLimit + 50, onRoad: false }));
+      grass.step(frame(t, { speed: 300, limit: 200, onRoad: false }));
     expect(grass.infractions().map((i) => i.kind)).not.toContain('speeding');
   });
 

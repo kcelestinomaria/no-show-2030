@@ -947,3 +947,150 @@
   margin-top: 10px;
   text-align: left;
 }
+
+/* Room mode: clock, fines, police, negotiation */
+
+.hudRight {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.clock,
+.clockLow,
+.fines {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #fff;
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: #1a1814;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.16);
+  font-variant-numeric: tabular-nums;
+}
+
+.clockLow {
+  background: #fff0f0;
+  color: #c92a2a;
+}
+
+.fines {
+  color: #1c3d5a;
+}
+
+.patrol,
+.grassHint {
+  position: absolute;
+  top: 96px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 20px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 1.1rem;
+  text-align: center;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
+
+.patrol {
+  background: #1c3d5a;
+  color: #fff;
+  animation: siren 0.8s ease-in-out infinite alternate;
+}
+
+.grassHint {
+  background: #fff3bf;
+  color: #5c4a00;
+}
+
+@keyframes siren {
+  from {
+    box-shadow:
+      0 5px 0 rgba(0, 0, 0, 0.18),
+      0 0 0 0 rgba(224, 49, 49, 0.9);
+  }
+  to {
+    box-shadow:
+      0 5px 0 rgba(0, 0, 0, 0.18),
+      0 0 22px 6px rgba(77, 171, 247, 0.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .patrol {
+    animation: none;
+  }
+}
+
+.shot,
+.shotLate {
+  font-weight: 800;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  color: #4a5d70;
+}
+
+.shotLate {
+  color: #c92a2a;
+}
+
+.offer {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.15rem;
+}
+
+.offer input[type='range'] {
+  width: min(100%, 360px);
+  height: 36px;
+  accent-color: #e8590c;
+}
+
+.offerSplit {
+  font-weight: 700;
+  color: #1c3d5a;
+}
+
+.botSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: #fff;
+  font-weight: 700;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+}
+
+.botSwitch input {
+  width: 22px;
+  height: 22px;
+  accent-color: #40c057;
+  background: #fff;
+  border: 2px solid #868e96;
+  border-radius: 6px;
+}
+
+.awards {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.awards li {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #fff8db;
+  font-weight: 700;
+  font-size: 0.95rem;
+}

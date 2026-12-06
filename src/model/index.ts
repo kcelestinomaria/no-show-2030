@@ -13,5 +13,5 @@ export {
 } from './sensitivity';
 export { cleanLog } from './input';
 export { fairShare, acceptChance, partnerMinimum } from './bargaining';
-export { botAnswer, objectiveFor, privatePayoff, seatsOf } from './bots';
+export { botAnswer, objectiveFor, privatePayoff, seatsOf, trustAfter } from './bots';
 export { conductFactor } from './conduct';

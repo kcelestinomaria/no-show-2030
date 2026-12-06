@@ -1,28 +1,29 @@
 import { useMemo } from 'react';
 import type { Option } from '../../domain/types';
 import { band, buildContext, scoreRun, type RunLog } from '../../model';
-import type { Decision } from './Drive';
-import { nameFor, type Town } from './town';
+import type { DriveResult } from './Drive';
+import { nameFor } from './town';
 import styles from './Play.module.css';
 
 // The room's score from the Relational Decoupling Index (src/model). It leads with the gap
 // between profit and planet, then the number. Detail sits behind one "How is this scored?".
 
-/** The model's run log, from what the room answered. Missions are delivered in order. */
-export function toRunLog(option: Option, town: Town, log: Decision[]): RunLog {
+/** The model's run log, from what the room answered, drove and how long it took. */
+export function toRunLog(option: Option, result: DriveResult): RunLog {
   return {
     optionId: option.id,
-    decisions: log.map((d, i) => {
-      const m = town.missions[i];
-      return {
-        rel: m.id,
-        decider: m.decider,
-        showedUp: d.outcome === 'showed-up',
-        faded: d.faded !== undefined,
-        why: d.why || undefined,
-      };
-    }),
-    infractions: [],
+    decisions: result.log.map((d) => ({
+      rel: d.rel,
+      // The model takes the real decider from the town. This is only a placeholder.
+      decider: '',
+      showedUp: d.outcome === 'showed-up',
+      share: d.share,
+      seconds: d.seconds,
+      faded: d.faded !== undefined,
+      why: d.why || undefined,
+    })),
+    infractions: result.infractions,
+    clock: result.clock,
   };
 }
 
@@ -43,12 +44,19 @@ function Bar({ label, value, kind }: { label: string; value: number; kind: 'prof
   );
 }
 
-export function Scorecard({ option, town, log }: { option: Option; town: Town; log: Decision[] }) {
+const AWARD: Record<string, { emoji: string; name: string }> = {
+  'clean-driver': { emoji: '🧼', name: 'Clean Driver' },
+  'ghost-of-2030': { emoji: '👻', name: 'Ghost of 2030' },
+  'fair-dealer': { emoji: '⚖️', name: 'Fair Dealer' },
+  'hard-bargainer': { emoji: '💪', name: 'Hard Bargainer' },
+};
+
+export function Scorecard({ option, result }: { option: Option; result: DriveResult }) {
   const { score, range } = useMemo(() => {
     const ctx = buildContext(option);
-    const run = toRunLog(option, town, log);
+    const run = toRunLog(option, result);
     return { score: scoreRun(ctx, run), range: band(ctx, run) };
-  }, [option, town, log]);
+  }, [option, result]);
 
   return (
     <section className={styles.logCard} aria-labelledby="score-title">
@@ -64,6 +72,24 @@ export function Scorecard({ option, town, log }: { option: Option; town: Town; l
       {score.keystone && (
         <p className={styles.scoreLine}>
           🔑 Most of it rests on <strong>{nameFor(score.keystone.actorId)}</strong> showing up.
+        </p>
+      )}
+
+      {score.awards.length > 0 && (
+        <ul className={styles.awards} aria-label="Awards">
+          {score.awards.map((a) => (
+            <li key={a.id} title={a.detail}>
+              {AWARD[a.id].emoji} {AWARD[a.id].name}
+              {a.to !== 'room' && ` · ${nameFor(a.to)}`}
+            </li>
+          ))}
+        </ul>
+      )}
+      {(result.infractions.length > 0 || score.timeBonus > 0) && (
+        <p className={styles.scoreLine}>
+          {result.infractions.length > 0 &&
+            `🚓 ${result.infractions.length} ${result.infractions.length === 1 ? 'fine' : 'fines'} took ${Math.round((1 - score.conduct) * 100)}% off. `}
+          {score.timeBonus > 0 && `⏱ Time left added ${score.timeBonus.toFixed(1)}.`}
         </p>
       )}
 

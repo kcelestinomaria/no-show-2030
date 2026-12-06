@@ -1,7 +1,8 @@
 import { systemNodes } from '../content/actors';
-import { acceptChance, fairShare } from './bargaining';
+import { acceptChance, fairShare, gap } from './bargaining';
 import { DEFAULTS } from './params';
-import type { Context, ParamValues, Relation } from './types';
+import { ability, benevolence, integrity, trust as meanTrust } from './trust';
+import type { Context, DecisionRecord, ParamValues, Relation } from './types';
 
 // C20: empty seats are played by bots. A bot uses the same rule as the bargaining step, so a
 // bot and a person facing the same offer are comparable. Each seat also has a secret objective
@@ -75,4 +76,24 @@ export function seatsOf(ctx: Context): string[] {
     'scania',
     ...new Set(ctx.relations.map((r) => r.decider).filter((id) => id !== 'scania')),
   ];
+}
+
+/**
+ * How much a bot trusts Scania so far: the average trust from the deals already made (fair
+ * offers, quick answers, old partners kept). Before any deal it is the starting trust.
+ */
+export function trustAfter(history: readonly DecisionRecord[], p: ParamValues = DEFAULTS): number {
+  const priced = history.filter((d) => d.showedUp);
+  if (priced.length === 0) return p.trustStart;
+  const sum = priced.reduce(
+    (n, d) =>
+      n +
+      meanTrust(
+        ability(d.seconds, p),
+        benevolence(gap(d.share ?? p.plainShare, p), p),
+        integrity(d.faded === true, p),
+      ),
+    0,
+  );
+  return sum / priced.length;
 }

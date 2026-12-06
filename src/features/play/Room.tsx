@@ -4,6 +4,7 @@ import type { Option } from '../../domain/types';
 import { SystemMap } from '../system-map';
 import { drawFrame, makeScenery } from './draw';
 import type { Decision, DriveResult } from './Drive';
+import { formatClock, roundClockSeconds } from './rules';
 import { Scorecard } from './Scorecard';
 import { buildTown, emojiFor, type Town } from './town';
 import styles from './Play.module.css';
@@ -34,12 +35,13 @@ export function RoomReady({
   onBack,
 }: {
   option: Option;
-  onStart: () => void;
+  onStart: (bots: boolean) => void;
   onCards: () => void;
   onBack: () => void;
 }) {
   const town = useMemo(() => buildTown(option), [option]);
   const people = deciders(option, town);
+  const [bots, setBots] = useState(false);
   return (
     <main className={styles.menu}>
       <h1 className={styles.subtitle}>Who shows up?</h1>
@@ -72,12 +74,17 @@ export function RoomReady({
       </ol>
 
       <p className={styles.extra}>
-        {town.missions.length} decisions · about {Math.ceil((town.missions.length * 30) / 60)}{' '}
-        minutes
+        {town.missions.length} decisions · {formatClock(roundClockSeconds(town.missions.length))} on
+        the clock
       </p>
 
+      <label className={styles.botSwitch}>
+        <input type="checkbox" checked={bots} onChange={(e) => setBots(e.target.checked)} />
+        <span>🤖 Bots answer for the companies</span>
+      </label>
+
       <div className={styles.doneButtons}>
-        <button type="button" className={styles.play} onClick={onStart}>
+        <button type="button" className={styles.play} onClick={() => onStart(bots)}>
           ▶ Start
         </button>
         <button type="button" className={styles.secondary} onClick={onCards}>
@@ -195,6 +202,9 @@ function toCsv(log: Decision[]): string {
     'Relationship',
     'To',
     'Kind',
+    'Share Scania kept',
+    'Seconds',
+    'Answered by',
     'Answer',
     'Why',
     'Let fade',
@@ -207,6 +217,9 @@ function toCsv(log: Decision[]): string {
       d.label,
       d.to,
       d.kind,
+      d.share === undefined ? '' : Math.round(d.share * 100) + '%',
+      d.seconds,
+      d.bot ? 'bot' : 'person',
       d.outcome === 'showed-up' ? 'Show up' : 'No-show',
       d.why,
       d.faded,
@@ -261,7 +274,7 @@ export function RoomDone({
         <Overview town={town} result={result} />
       </section>
 
-      <Scorecard option={option} town={town} log={log} />
+      <Scorecard option={option} result={result} />
 
       <p className={styles.question}>{QUESTION}</p>
 

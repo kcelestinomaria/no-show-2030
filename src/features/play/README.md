@@ -27,7 +27,10 @@ Collect ⭐ on the way. Press **Space** or the 📯 button to honk.
    - **✅ Show up** (press `Y`) or **🚫 No-show** (press `N`)
    - Type their reason in one sentence, or skip.
    - If the new relationship replaces an old one, ask whether they **🍂 let the old way fade** or **🔒 keep it**.
-4. At the end you see **the town the room built**: green and orange roads showed up, red broken roads did not, pale roads faded.
+   - **Scania makes an offer first** (a slider: how much of the gain Scania keeps). Fair offers build trust and greedy ones cost it. Tick **🤖 Bots answer for the companies** to let bots answer; a bot counters a greedy offer and you can take it or walk away.
+   - A **⏱ round clock** runs while you drive (3:45 to 7:30, by town size) and stops while a company decides. Quick answers (about 20 seconds) build trust.
+   - The **🚓 police** fine grass driving, bumps and horn spam. Two fines close together bring a patrol: stop for 2 seconds to take the ticket. Fines take at most 10% off the score.
+4. At the end you see **the town the room built**, a **score** (profit and planet together, with awards): green and orange roads showed up, red broken roads did not, pale roads faded.
 5. Press **⬇ Download (CSV)** before closing the page. It is the record of every answer.
 
 The presentation plan is in the team's run sheet.
@@ -54,6 +57,9 @@ Everything is in `src/features/play/`.
 | `PlayApp.tsx`   | The start, town and end screens                                   |
 | `Room.tsx`      | Who shows up?: setup, role cards, results                         |
 | `sfx.ts`        | Sounds, made in the browser (no audio files)                      |
+| `police.ts`     | Fines and the patrol car (pure rules)                             |
+| `rules.ts`      | Round clock, and is a point on a road or on the grass             |
+| `Scorecard.tsx` | The room's score from the model in `src/model/`                   |
 | `play.test.tsx` | Tests                                                             |
 
 The town uses the same content as the main game (`src/content/`), so a change there shows up here too.
