@@ -10,6 +10,7 @@ import {
   yearlySurvival,
 } from './trust';
 import { conductFactor } from './conduct';
+import { cleanLog } from './input';
 import {
   MODEL_VERSION,
   type Award,
@@ -215,12 +216,13 @@ function core(ctx: Context, log: RunLog, p: ParamValues) {
 }
 
 /** Only the 0 to 100 number. Used by the sensitivity runs, which call it thousands of times. */
-export function rdiOnly(ctx: Context, log: RunLog, params: ParamValues = DEFAULTS): number {
-  return core(ctx, log, params).rdi;
+export function rdiOnly(ctx: Context, rawLog: RunLog, params: ParamValues = DEFAULTS): number {
+  return core(ctx, cleanLog(ctx, rawLog).log, params).rdi;
 }
 
 /** The score of one run. Pure: same inputs, same output. */
-export function scoreRun(ctx: Context, log: RunLog, params: ParamValues = DEFAULTS): Score {
+export function scoreRun(ctx: Context, rawLog: RunLog, params: ParamValues = DEFAULTS): Score {
+  const { log, warnings } = cleanLog(ctx, rawLog);
   const r = core(ctx, log, params);
 
   // Keystone risk: take each partner out in turn and see how far the score falls.
@@ -249,6 +251,7 @@ export function scoreRun(ctx: Context, log: RunLog, params: ParamValues = DEFAUL
     relations: r.t.relations,
     keystone,
     awards: awards(r.t.relations, log),
+    warnings,
   };
 }
 

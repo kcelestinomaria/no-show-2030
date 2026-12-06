@@ -79,6 +79,10 @@ All numbers are in `src/model/params.ts` with a low, a high, a tier and a note. 
 
 Moving parameters from C to A or B is task C18.
 
+**Input cleaning.** `scoreRun` first cleans the log (`src/model/input.ts`): unknown relationships, second answers, out-of-range shares and times, and unknown infractions are ignored; the decider comes from the town. What it changed is returned in `Score.warnings`.
+
+**More uncertainty tools** (`src/model/sensitivity.ts`): `importance` (variance-based first-order shares) and `winRate` (how often run A beats run B across the parameter ranges). See the [model card](MODEL-CARD.md) for what they show and the [evidence register](EVIDENCE.md) for sources.
+
 ## 4. What the score is not
 
 - Not a forecast, and not euros.

@@ -67,3 +67,78 @@ export function tornado(ctx: Context, log: RunLog, top = 5): Bar[] {
   });
   return bars.sort((a, b) => b.swing - a.swing).slice(0, top);
 }
+
+export interface Importance {
+  param: ParamName;
+  tier: Tier;
+  /** Share of the score's variance explained by this parameter alone (first-order index), 0 to 1. */
+  share: number;
+}
+
+/**
+ * Which uncertain parameters the score depends on, allowing for all of them varying together.
+ * First-order index S_i = Var(E[Y | X_i]) / Var(Y), estimated by binning the draws of each
+ * parameter into 20 equal bins (Saltelli et al. 2008, ch. 4). It is an estimate: with the
+ * default draws it is stable to about +/- 0.02 (checked in the tests).
+ */
+export function importance(ctx: Context, log: RunLog, draws = 4000, seed = 2030): Importance[] {
+  const next = rng(seed);
+  const names = Object.keys(PARAMS) as ParamName[];
+  const xs: number[][] = names.map(() => []);
+  const ys: number[] = [];
+  for (let i = 0; i < draws; i++) {
+    const p: ParamValues = { ...DEFAULTS };
+    names.forEach((name, k) => {
+      const { low, high } = PARAMS[name];
+      const u = next();
+      xs[k].push(u);
+      p[name] = low + (high - low) * u;
+    });
+    ys.push(rdiOnly(ctx, log, p));
+  }
+  const mean = ys.reduce((a, b) => a + b, 0) / draws;
+  const variance = ys.reduce((a, y) => a + (y - mean) ** 2, 0) / draws;
+  const BINS = 20;
+  return names
+    .map((param, k) => {
+      const sum = new Array<number>(BINS).fill(0);
+      const count = new Array<number>(BINS).fill(0);
+      xs[k].forEach((u, i) => {
+        const b = Math.min(BINS - 1, Math.floor(u * BINS));
+        sum[b] += ys[i];
+        count[b] += 1;
+      });
+      let between = 0;
+      for (let b = 0; b < BINS; b++) {
+        if (count[b]) between += (count[b] / draws) * (sum[b] / count[b] - mean) ** 2;
+      }
+      // Binning adds a little noise-variance; remove its expected size.
+      const bias = (variance / draws) * (BINS - 1);
+      const share = variance > 0 ? Math.max(0, Math.min(1, (between - bias) / variance)) : 0;
+      return { param, tier: PARAMS[param].tier, share };
+    })
+    .sort((a, b) => b.share - a.share);
+}
+
+/**
+ * How often run A scores higher than run B when every parameter is drawn from its range.
+ * 1 means A wins under every assumption we allow; 0.5 means the model cannot tell them apart.
+ * This is the claim the model can defend best: the number is uncertain, the ranking is firmer.
+ */
+export function winRate(ctx: Context, a: RunLog, b: RunLog, draws = 2000, seed = 2030): number {
+  const next = rng(seed);
+  let wins = 0;
+  let ties = 0;
+  for (let i = 0; i < draws; i++) {
+    const p: ParamValues = { ...DEFAULTS };
+    for (const name of Object.keys(PARAMS) as ParamName[]) {
+      const { low, high } = PARAMS[name];
+      p[name] = low + (high - low) * next();
+    }
+    const x = rdiOnly(ctx, a, p);
+    const y = rdiOnly(ctx, b, p);
+    if (x > y + 1e-9) wins++;
+    else if (Math.abs(x - y) <= 1e-9) ties++;
+  }
+  return (wins + ties / 2) / draws;
+}

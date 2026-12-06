@@ -131,6 +131,8 @@ export interface Score {
   /** The partner whose no-show would cost the most. */
   keystone: { actorId: string; drop: number; share: number } | null;
   awards: Award[];
+  /** What the model changed or ignored in the log. Empty for a clean log. */
+  warnings: string[];
 }
 
 export type AwardId = 'fair-dealer' | 'hard-bargainer' | 'clean-driver' | 'ghost-of-2030';
