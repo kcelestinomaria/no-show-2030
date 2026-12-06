@@ -42,4 +42,4 @@ The app reads two public values, `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHA
 3. `npm run db:env`, then copy the API URL and the publishable key into `.env.local`.
 4. `npm run dev`. The Studio (database browser) is at `http://127.0.0.1:54323`.
 
-To change the schema: `npm run db:new <name>`, write the SQL, then `npm run db:reset` and `npm run db:lint`. `npm run db:stop` stops the stack.
+To change the schema: `npm run db:new <name>`, write the SQL, then `npm run db:reset`, `npm run db:lint` and `npm run db:test`. Access rules are tested in `supabase/tests/database/`. `npm run db:stop` stops the stack.

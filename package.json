@@ -23,7 +23,8 @@
     "db:env": "supabase status -o env",
     "db:reset": "supabase db reset",
     "db:new": "supabase migration new",
-    "db:lint": "supabase db lint --fail-on error"
+    "db:lint": "supabase db lint --fail-on error",
+    "db:test": "supabase test db"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

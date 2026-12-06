@@ -65,3 +65,6 @@ jobs:
 
       - name: Lint the schema
         run: npm run db:lint
+
+      - name: Test access rules (pgTAP)
+        run: npm run db:test
