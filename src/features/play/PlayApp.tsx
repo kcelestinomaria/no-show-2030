@@ -21,7 +21,7 @@ type Screen =
   | { name: 'pick'; mode: Mode }
   | { name: 'ready'; option: Option }
   | { name: 'cards'; option: Option }
-  | { name: 'drive'; option: Option; mode: Mode; run: number }
+  | { name: 'drive'; option: Option; mode: Mode; run: number; bots: boolean }
   | { name: 'done'; option: Option; stars: number }
   | { name: 'roomDone'; option: Option; result: DriveResult };
 
@@ -39,8 +39,8 @@ export function PlayApp() {
   useEffect(() => {
     window.scrollTo?.(0, 0);
   }, [screen.name]);
-  const drive = (option: Option, mode: Mode) =>
-    setScreen({ name: 'drive', option, mode, run: Date.now() });
+  const drive = (option: Option, mode: Mode, bots = false) =>
+    setScreen({ name: 'drive', option, mode, run: Date.now(), bots });
 
   switch (screen.name) {
     case 'start':
@@ -64,7 +64,7 @@ export function PlayApp() {
       return (
         <RoomReady
           option={screen.option}
-          onStart={() => drive(screen.option, 'room')}
+          onStart={(bots) => drive(screen.option, 'room', bots)}
           onCards={() => setScreen({ name: 'cards', option: screen.option })}
           onBack={() => setScreen({ name: 'pick', mode: 'room' })}
         />
@@ -82,6 +82,7 @@ export function PlayApp() {
           key={screen.run}
           option={screen.option}
           mode={screen.mode}
+          bots={screen.bots}
           onHome={() =>
             setScreen(
               screen.mode === 'room'
@@ -103,7 +104,7 @@ export function PlayApp() {
         <RoomDone
           option={screen.option}
           result={screen.result}
-          onAgain={() => drive(screen.option, 'room')}
+          onAgain={() => drive(screen.option, 'room', screen.result.bots)}
           onHome={() => setScreen({ name: 'start' })}
         />
       );
@@ -218,16 +219,18 @@ function Pick({
 function DriveScreen({
   option,
   mode,
+  bots,
   onHome,
   onDone,
 }: {
   option: Option;
   mode: Mode;
+  bots: boolean;
   onHome: () => void;
   onDone: (result: DriveResult) => void;
 }) {
   const town = useMemo(() => buildTown(option), [option]);
-  return <Drive town={town} mode={mode} onHome={onHome} onDone={onDone} />;
+  return <Drive town={town} mode={mode} bots={bots} onHome={onHome} onDone={onDone} />;
 }
 
 function Done({

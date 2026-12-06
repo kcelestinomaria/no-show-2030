@@ -1,14 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { systemNodes } from '../../content/actors';
 import type { Option } from '../../domain/types';
+import { objectiveFor } from '../../model';
 import { SystemMap } from '../system-map';
 import { drawFrame, makeScenery } from './draw';
 import type { Decision, DriveResult } from './Drive';
+import { formatClock, roundClockSeconds } from './rules';
+import { Scorecard } from './Scorecard';
 import { buildTown, emojiFor, type Town } from './town';
 import styles from './Play.module.css';
 
 // "Who shows up?": Truck Town as a provotype for a room. The screens around the drive:
 // setting up, the printable role cards, and the town the room built.
+
+/** Each company's secret aim, in one line. It is on that company's card only. */
+export const SECRET_AIM = {
+  profit: 'Come out of this with more profit than you started with.',
+  planet: 'Make sure the deals really cut emissions.',
+  stability: 'Keep partners you can count on until 2030.',
+} as const;
 
 const QUESTION = 'Whose future has to show up for Scania’s to happen?';
 
@@ -23,6 +33,7 @@ function deciders(option: Option, town: Town) {
       a.actors.filter((r) => r.actorId === id).map((r) => r.role),
     ),
     asks: town.missions.filter((m) => m.decider === id).length,
+    aim: SECRET_AIM[objectiveFor(id)],
   }));
 }
 
@@ -33,12 +44,13 @@ export function RoomReady({
   onBack,
 }: {
   option: Option;
-  onStart: () => void;
+  onStart: (bots: boolean) => void;
   onCards: () => void;
   onBack: () => void;
 }) {
   const town = useMemo(() => buildTown(option), [option]);
   const people = deciders(option, town);
+  const [bots, setBots] = useState(false);
   return (
     <main className={styles.menu}>
       <h1 className={styles.subtitle}>Who shows up?</h1>
@@ -71,12 +83,17 @@ export function RoomReady({
       </ol>
 
       <p className={styles.extra}>
-        {town.missions.length} decisions · about {Math.ceil((town.missions.length * 30) / 60)}{' '}
-        minutes
+        {town.missions.length} decisions · {formatClock(roundClockSeconds(town.missions.length))} on
+        the clock
       </p>
 
+      <label className={styles.botSwitch}>
+        <input type="checkbox" checked={bots} onChange={(e) => setBots(e.target.checked)} />
+        <span>🤖 Bots answer for the companies</span>
+      </label>
+
       <div className={styles.doneButtons}>
-        <button type="button" className={styles.play} onClick={onStart}>
+        <button type="button" className={styles.play} onClick={() => onStart(bots)}>
           ▶ Start
         </button>
         <button type="button" className={styles.secondary} onClick={onCards}>
@@ -131,6 +148,9 @@ export function RoomCards({ option, onBack }: { option: Option; onBack: () => vo
             {p.roles[0] && <p className={styles.cardRole}>{p.roles[0]}</p>}
             <p className={styles.cardAsks}>
               Scania will ask you {p.asks} {p.asks === 1 ? 'time' : 'times'}.
+            </p>
+            <p className={styles.cardSecret}>
+              <span aria-hidden="true">🤫</span> Secret: {p.aim}
             </p>
             <p className={styles.cardPrompt}>My 2030 goal:</p>
             <span className={styles.cardLine} />
@@ -194,6 +214,9 @@ function toCsv(log: Decision[]): string {
     'Relationship',
     'To',
     'Kind',
+    'Share Scania kept',
+    'Seconds',
+    'Answered by',
     'Answer',
     'Why',
     'Let fade',
@@ -206,6 +229,9 @@ function toCsv(log: Decision[]): string {
       d.label,
       d.to,
       d.kind,
+      d.share === undefined ? '' : Math.round(d.share * 100) + '%',
+      d.seconds,
+      d.bot ? 'bot' : 'person',
       d.outcome === 'showed-up' ? 'Show up' : 'No-show',
       d.why,
       d.faded,
@@ -259,6 +285,8 @@ export function RoomDone({
       <section className={styles.mapCard} aria-label="The town">
         <Overview town={town} result={result} />
       </section>
+
+      <Scorecard option={option} result={result} />
 
       <p className={styles.question}>{QUESTION}</p>
 
