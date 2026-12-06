@@ -27,9 +27,19 @@ import {
 
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 
-/** Chance every event a consequence depends on arrives. No events means nothing to wait for. */
-function phi(events: Relation['econEvents'], p: ParamValues): number {
-  return events.reduce((acc, e) => acc * eventChance(e.state, p), 1);
+/**
+ * How much of a relationship's promise is likely to arrive. Each consequence needs all of its
+ * own events, so its chance is their product; the relationship's chance is the average over its
+ * consequences. (Averaging per consequence, not multiplying across them, keeps an action with
+ * many consequences from being punished for having many.) No consequences means nothing waits.
+ */
+function phi(units: Relation['econ'], p: ParamValues): number {
+  if (units.length === 0) return 1;
+  const sum = units.reduce(
+    (n, events) => n + events.reduce((acc, e) => acc * eventChance(e.state, p), 1),
+    0,
+  );
+  return sum / units.length;
 }
 
 interface Totals {
@@ -49,8 +59,8 @@ function relationScore(r: Relation, d: DecisionRecord | undefined, p: ParamValue
     integrity(r.kind === 'changed' && d?.faded === true, p),
   );
   const lasts = discountedSurvival(yearlySurvival(t, p), p) / maxSurvival(p);
-  const phiEcon = phi(r.econEvents, p);
-  const phiEnv = phi(r.envEvents, p);
+  const phiEcon = phi(r.econ, p);
+  const phiEnv = phi(r.env, p);
   const holds = d?.showedUp === true;
   return {
     id: r.id,
@@ -95,8 +105,8 @@ function expected(ctx: Context, actionId: string, key: 'value' | 'avoided', p: P
     .reduce(
       (n, r) =>
         key === 'value'
-          ? n + p.shareRef * r.value * phi(r.econEvents, p)
-          : n + r.avoided * phi(r.envEvents, p) * (1 - p.rebound),
+          ? n + p.shareRef * r.value * phi(r.econ, p)
+          : n + r.avoided * phi(r.env, p) * (1 - p.rebound),
       0,
     );
 }
@@ -126,8 +136,8 @@ function ideal(ctx: Context, p: ParamValues) {
   for (const r of ctx.relations) {
     P += p.shareRef * r.value;
     S += r.avoided * (1 - p.rebound);
-    Ppar += fair * r.value * phi(r.econEvents, p);
-    Spar += r.avoided * phi(r.envEvents, p) * (1 - p.rebound);
+    Ppar += fair * r.value * phi(r.econ, p);
+    Spar += r.avoided * phi(r.env, p) * (1 - p.rebound);
   }
   let invest = 0;
   let footprint = 0;

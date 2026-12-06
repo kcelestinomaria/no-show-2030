@@ -17,12 +17,6 @@ export function deciderOf(from: string, to: string): string {
   return order.find((id) => id !== 'scania' && isActor(id)) ?? order.find(isActor) ?? from;
 }
 
-function uniqueEvents(list: { label: string; state: Relation['econEvents'][number]['state'] }[]) {
-  const seen = new Map<string, (typeof list)[number]>();
-  for (const e of list) seen.set(e.label, e);
-  return [...seen.values()];
-}
-
 /**
  * One relation per delivery (new or changed link). Value and avoided emissions come from the
  * action's own consequences: one unit per economic or environmental consequence, shared across
@@ -53,8 +47,8 @@ export function buildContext(option: Option): Context {
       actionIds: link.actionIds,
       value: Math.max(0.5, econ.length) / shared,
       avoided: Math.max(0.5, env.length) / shared,
-      econEvents: uniqueEvents(econ.flatMap((x) => x.dependsOn)),
-      envEvents: uniqueEvents(env.flatMap((x) => x.dependsOn)),
+      econ: econ.map((x) => [...x.dependsOn]),
+      env: env.map((x) => [...x.dependsOn]),
       replacesId: link.changes,
     });
   }

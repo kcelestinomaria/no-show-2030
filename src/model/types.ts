@@ -74,10 +74,10 @@ export interface Relation {
   value: number;
   /** Emissions avoided if it holds (index units). */
   avoided: number;
-  /** Events its economic consequences depend on. */
-  econEvents: { label: string; state: EventState }[];
-  /** Events its environmental consequences depend on. */
-  envEvents: { label: string; state: EventState }[];
+  /** One list of events per economic consequence. The consequence needs all of its events. */
+  econ: { label: string; state: EventState }[][];
+  /** The same for environmental consequences. */
+  env: { label: string; state: EventState }[][];
   /** The old relationship it replaces, if any. */
   replacesId?: string;
 }

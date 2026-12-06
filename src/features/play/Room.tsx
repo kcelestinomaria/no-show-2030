@@ -4,6 +4,7 @@ import type { Option } from '../../domain/types';
 import { SystemMap } from '../system-map';
 import { drawFrame, makeScenery } from './draw';
 import type { Decision, DriveResult } from './Drive';
+import { Scorecard } from './Scorecard';
 import { buildTown, emojiFor, type Town } from './town';
 import styles from './Play.module.css';
 
@@ -259,6 +260,8 @@ export function RoomDone({
       <section className={styles.mapCard} aria-label="The town">
         <Overview town={town} result={result} />
       </section>
+
+      <Scorecard option={option} town={town} log={log} />
 
       <p className={styles.question}>{QUESTION}</p>
 
