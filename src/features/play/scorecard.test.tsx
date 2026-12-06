@@ -65,12 +65,12 @@ describe('Scorecard', () => {
     render(<Scorecard option={option} result={result(() => true)} />);
     expect(screen.getByText('Profit')).toBeInTheDocument();
     expect(screen.getByText('Planet')).toBeInTheDocument();
-    expect(screen.getByText(/out of 100/)).toBeInTheDocument();
+    expect(screen.getByText(/^out of 100$/)).toBeInTheDocument();
   });
 
   it('scores a room where nobody showed up as zero', () => {
     render(<Scorecard option={option} result={result(() => false)} />);
-    expect(screen.getByText(/out of 100/).closest('p')?.textContent).toMatch(/^0\s/);
+    expect(screen.getByText(/^out of 100$/).closest('p')?.textContent).toMatch(/^0\s/);
   });
 
   it('shows awards, and fines only when there are some', () => {

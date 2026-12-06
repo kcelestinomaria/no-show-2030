@@ -133,6 +133,12 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
   const [ask, setAsk] = useState<Ask | null>(null);
   const [soundOn, setSoundOn] = useState(sfx.on);
 
+  // Music plays while driving, and stops when the round ends or the screen closes.
+  useEffect(() => {
+    sfx.music.start();
+    return () => sfx.music.stop();
+  }, []);
+
   const game = useRef<GameState>(newGame(town, mode));
   const keys = useRef(new Set<string>());
   const pointer = useRef<{ x: number; y: number } | null>(null);
@@ -279,6 +285,7 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
           toastTimer = window.setTimeout(() => setToast(null), 5000);
         } else if (e.type === 'done') {
           finished.current = true;
+          sfx.music.stop();
           sfx.done();
           const t = state.truck;
           particles.current.push(...confetti(t.x, t.y, reduceMotion ? 0 : 140));
@@ -319,7 +326,8 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
         honked.current = false;
         patrolPhase = tickResult.patrol.phase;
         for (const inf of tickResult.infractions) {
-          sfx.bump();
+          // A collision already makes its own bump sound.
+          if (inf.kind !== 'collision') sfx.fine();
           float(
             state.truck.x,
             state.truck.y - 70,
@@ -328,13 +336,14 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
           );
         }
         if (tickResult.ticket) {
-          sfx.done();
+          sfx.ticket();
           float(state.truck.x, state.truck.y - 90, '🎫', 1.4);
         }
         fines = police.current.infractions().length;
         if (usedS.current >= allowedS && !state.asking) {
           // Time is up: the round ends with the deliveries made so far.
           finished.current = true;
+          sfx.music.stop();
           sfx.done();
           doneTimer = window.setTimeout(() => onDoneRef.current(result()), 1200);
         }
@@ -435,6 +444,19 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
     setAsk(null);
   };
 
+  // Music is quieter while a company decides, and faster in the last 30 seconds.
+  const asking = ask !== null;
+  useEffect(() => sfx.music.duck(asking), [asking]);
+  const hurrying = mode === 'room' && hud.left <= 30 && hud.left > 0;
+  useEffect(() => {
+    sfx.music.hurry(hurrying);
+    if (hurrying) sfx.lastCall();
+  }, [hurrying]);
+  const chased = hud.patrol === 'chasing';
+  useEffect(() => {
+    if (chased) sfx.siren();
+  }, [chased]);
+
   const mission = town.missions[hud.mission];
   const goal = mission ? building(town, hud.carrying ? mission.to : mission.from) : null;
   const total = town.missions.length;
@@ -486,6 +508,7 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
             onClick={() => {
               sfx.toggle();
               setSoundOn(sfx.on);
+              if (sfx.on) sfx.music.start();
             }}
           >
             {soundOn ? '🔊' : '🔇'}
@@ -698,6 +721,7 @@ export function AskPanel({ town, ask, setAsk, commit, bots, history }: AskPanelP
   /** Scania has made its offer. A bot answers at once; a person answers out loud. */
   const makeOffer = (t0: number) => {
     const share = offer / 100;
+    sfx.offer();
     if (!bots) {
       setAsk({ phase: 'choose', mission, t0, share });
       return;
@@ -705,9 +729,10 @@ export function AskPanel({ town, ask, setAsk, commit, bots, history }: AskPanelP
     const answer = botAnswer({ rel: mission.id, share }, trustAfter(history()));
     const deal: Deal = { share, seconds: seconds(t0), bot: true };
     if (answer.showUp) commit(mission, 'showed-up', '', false, deal);
-    else if (answer.counter !== undefined)
+    else if (answer.counter !== undefined) {
+      sfx.counter();
       setAsk({ phase: 'counter', mission, t0, offered: share, counter: answer.counter });
-    else commit(mission, 'no-show', 'Too greedy', false, deal);
+    } else commit(mission, 'no-show', 'Too greedy', false, deal);
   };
 
   return (

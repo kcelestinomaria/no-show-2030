@@ -19,6 +19,8 @@ Each strategy is a town. The buildings are the companies on the map, and the roa
 
 Collect ⭐ on the way. Press **Space** or the 📯 button to honk.
 
+**Music and sounds** are made in the browser (no audio files). A happy tune plays while you drive, quieter while a company decides, and faster in the last 30 seconds of a round. The 🔊 button turns all of it off, and remembers. A room that reaches 60% of the best its town allows gets a fanfare and falling confetti.
+
 ## Who shows up? (for a room)
 
 1. Choose **👥 Who shows up?** and pick a future.
@@ -56,7 +58,8 @@ Everything is in `src/features/play/`.
 | `Drive.tsx`     | The driving screen and the decision panel                         |
 | `PlayApp.tsx`   | The start, town and end screens                                   |
 | `Room.tsx`      | Who shows up?: setup, role cards, results                         |
-| `sfx.ts`        | Sounds, made in the browser (no audio files)                      |
+| `sfx.ts`        | Sounds and music, made in the browser (no audio files)            |
+| `Celebrate.tsx` | The win confetti                                                  |
 | `police.ts`     | Fines and the patrol car (pure rules)                             |
 | `rules.ts`      | Round clock, and is a point on a road or on the grass             |
 | `Scorecard.tsx` | The room's score from the model in `src/model/`                   |

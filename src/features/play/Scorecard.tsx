@@ -1,7 +1,9 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { Option } from '../../domain/types';
-import { band, buildContext, scoreRun, type RunLog } from '../../model';
+import { band, buildContext, scoreRun, type RunLog, type Score } from '../../model';
+import { Celebrate } from './Celebrate';
 import type { DriveResult } from './Drive';
+import { sfx } from './sfx';
 import { nameFor } from './town';
 import styles from './Play.module.css';
 
@@ -26,6 +28,10 @@ export function toRunLog(option: Option, result: DriveResult): RunLog {
     clock: result.clock,
   };
 }
+
+/** A win: the room reached at least 60% of the best this town allows. */
+export const WIN_AT = 0.6;
+export const isWin = (score: Score) => score.rdi > 0 && score.parShare >= WIN_AT;
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -58,10 +64,18 @@ export function Scorecard({ option, result }: { option: Option; result: DriveRes
     return { score: scoreRun(ctx, run), range: band(ctx, run) };
   }, [option, result]);
 
+  const win = isWin(score);
+  // One sound per result: a fanfare for a win, a gentle resolve otherwise.
+  useEffect(() => {
+    if (win) sfx.win();
+    else sfx.soft();
+  }, [win]);
+
   return (
     <section className={styles.logCard} aria-labelledby="score-title">
+      {win && <Celebrate />}
       <h2 id="score-title" className={styles.mapTitle}>
-        Profit and planet, together
+        {win && '🎉 '}Profit and planet, together
       </h2>
       <Bar label="Profit" value={score.profitIndex} kind="profit" />
       <Bar label="Planet" value={score.planetIndex} kind="planet" />
@@ -69,6 +83,7 @@ export function Scorecard({ option, result }: { option: Option; result: DriveRes
       <p className={styles.scoreBig}>
         {Math.round(score.rdi)} <small>out of 100</small>
       </p>
+      <p className={styles.scoreLine}>{pct(score.parShare)} of the best this town allows</p>
       {score.keystone && (
         <p className={styles.scoreLine}>
           🔑 Most of it rests on <strong>{nameFor(score.keystone.actorId)}</strong> showing up.
@@ -97,7 +112,8 @@ export function Scorecard({ option, result }: { option: Option; result: DriveRes
         <summary>How is this scored?</summary>
         <p>
           Likely {Math.round(range.low)} to {Math.round(range.high)}. The best this town allows is{' '}
-          {Math.round(score.par)}, and this room reached {pct(score.parShare)} of it.
+          {Math.round(score.par)} out of 100, because some of the events it relies on may not
+          arrive.
         </p>
         <p>
           Each company that shows up adds profit and planet value to the roads it builds. Roads last
