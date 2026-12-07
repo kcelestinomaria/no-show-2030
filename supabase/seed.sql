@@ -1,0 +1,2 @@
+-- Local test data, loaded by `npm run db:reset`. Never runs against the hosted projects.
+-- Rows are added with the schema in L16.

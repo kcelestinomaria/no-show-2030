@@ -55,6 +55,8 @@ While the dev server runs, **http://localhost:5173/dev/map-preview.html** shows 
 
 **http://localhost:5173/play/** is **Truck Town**, a simple driving game made from the same map, with a room mode for our provotype. See [its README](src/features/play/README.md).
 
+**Backend (optional).** Truck Town's rooms, accounts and scores are moving to Supabase. The games run without it. To run the backend locally you need Docker: `npm run db:start`, then copy the values from `npm run db:env` into `.env.local` (see `.env.example`). Why Supabase, and the full setup: [decision 0003](docs/decisions/0003-backend.md). Players sign in with just a username: [decision 0004](docs/decisions/0004-guest-sign-in.md).
+
 ---
 
 ## How the game works
@@ -194,7 +196,7 @@ Each strategy has **exactly three actions**, as the brief describes. So adding a
   - `domain/selectors.test.ts` covers the map merge.
   - `app/journey.test.ts` and `app/hash.test.ts` cover the journey rules and links.
   - `app/flow.test.tsx` plays the whole game through the real app.
-- **CI** (GitHub Actions) runs typecheck, lint, format check, tests and build on every pull request and every push to `main`. Nothing merges red.
+- **CI** (GitHub Actions) runs typecheck, lint, format check, tests and build on every pull request and every push to `main`. A second job builds the database from scratch with every migration and lints the schema. Nothing merges red.
 - **Accessibility:** ESLint includes `jsx-a11y`. Controls are real buttons and checkboxes. The map has a text version and does not rely on colour alone. Reduced motion is respected. Before release, the app was checked with axe in a real browser on every screen (light and dark), played through with the keyboard only, and checked in Chrome and Safari's engine at 360, 768 and 1280 px.
 - **Pull requests:** small, one task each, using the template in `.github/`. `CODEOWNERS` asks the owner of each folder to review.
 
