@@ -202,11 +202,12 @@ describe('supabaseRooms', () => {
 });
 
 describe('error codes', () => {
-  it('cover every error the database raises', async () => {
+  it('cover every error the rooms API raises', async () => {
     const { readdirSync, readFileSync } = await import('node:fs');
     const { join } = await import('node:path');
     const dir = join(import.meta.dirname, '../../supabase/migrations');
     const sql = readdirSync(dir)
+      .filter((f) => f.endsWith('_rooms_api.sql'))
       .map((f) => readFileSync(join(dir, f), 'utf8'))
       .join('\n');
     const raised = [...sql.matchAll(/private\.fail\('([a-z-]+)'/g)].map((m) => m[1]);
