@@ -2,3 +2,5 @@ dist
 coverage
 legacy
 package-lock.json
+# Written by the Supabase CLI; keep it as the CLI writes it.
+supabase/config.jsonc
