@@ -1,0 +1,74 @@
+.page {
+  display: grid;
+  gap: var(--space-5);
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4);
+}
+
+.page h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: var(--text-2xl);
+}
+
+.lead {
+  margin: 0;
+  color: var(--ink-3);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.signIn {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 24rem;
+}
+
+.signIn input {
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-sm);
+  background: var(--paper-hi);
+  color: var(--ink);
+  font: inherit;
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.table caption {
+  margin-bottom: var(--space-3);
+  font-weight: 600;
+  text-align: left;
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+}
+
+.table th {
+  color: var(--ink-3);
+  font-weight: 500;
+}
