@@ -16,6 +16,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // Tests run offline, whatever is in .env.local: no test may reach a real Supabase project.
+    env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_PUBLISHABLE_KEY: '' },
     setupFiles: ['./src/setupTests.ts'],
     css: true,
   },
