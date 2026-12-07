@@ -14,7 +14,7 @@ alter table public.runs
     check (jsonb_typeof(players) = 'array');
 
 comment on column public.runs.players is
-  'Who sat where when the game started: [{"seat": "scania", "nickname": "Ada"}]. Empty seats were bots.';
+  'Who sat where when the game started: [{"seat": "scania", "id": "<user id>", "nickname": "Ada"}]. Empty seats were bots. The leaderboard shows seats and names only.';
 
 create or replace function public.start_room(room_id uuid, clock_allowed_s integer default null)
 returns public.runs
@@ -42,7 +42,7 @@ begin
     (select version from public.model_versions order by released_at desc, version desc limit 1),
     clock_allowed_s,
     coalesce((
-      select jsonb_agg(jsonb_build_object('seat', s.seat_key, 'nickname', p.nickname) order by s.position)
+      select jsonb_agg(jsonb_build_object('seat', s.seat_key, 'id', p.id, 'nickname', p.nickname) order by s.position)
       from public.seats s join public.profiles p on p.id = s.user_id
       where s.room_id = target.id
     ), '[]'::jsonb)
@@ -66,7 +66,10 @@ select
   r.option_id as town,
   r.room_id,
   r.room_code,
-  r.players,
+  -- Seats and names only: the ids stay in the table, for deleting a player (L23).
+  coalesce((
+    select jsonb_agg(p - 'id') from jsonb_array_elements(r.players) as p
+  ), '[]'::jsonb) as players,
   r.finished_at,
   s.model_version,
   s.rdi,

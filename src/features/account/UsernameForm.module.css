@@ -42,6 +42,7 @@
 }
 
 .note,
+.warning,
 .error {
   margin: 0;
   font-size: var(--text-sm);
@@ -53,4 +54,8 @@
 
 .error {
   color: var(--danger);
+}
+
+.warning {
+  color: var(--ink-2);
 }

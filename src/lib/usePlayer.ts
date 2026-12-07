@@ -1,7 +1,15 @@
 // React state for the signed-in player (L17).
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { currentPlayer, playAs, signOut, type Player, type PlayResult } from './auth';
+import {
+  currentPlayer,
+  deleteMyData,
+  markSeen,
+  playAs,
+  signOut,
+  type Player,
+  type PlayResult,
+} from './auth';
 import { getSupabase } from './supabase';
 
 export type PlayerState =
@@ -15,6 +23,8 @@ export interface UsePlayer {
   /** Signs in with a username, or renames the signed-in player. */
   play: (name: string) => Promise<PlayResult>;
   signOut: () => Promise<void>;
+  /** Deletes the account and its personal data, then signs out. False if it failed. */
+  deleteMyData: () => Promise<boolean>;
 }
 
 export function usePlayer(client: SupabaseClient | null = getSupabase()): UsePlayer {
@@ -31,7 +41,7 @@ export function usePlayer(client: SupabaseClient | null = getSupabase()): UsePla
           live && setState(player ? { status: 'ready', player } : { status: 'signed-out' }),
         () => live && setState({ status: 'signed-out' }),
       );
-    void refresh();
+    void refresh().then(() => markSeen(client).catch(() => undefined));
     // Sign-in from another tab, sign-out, or an expired session.
     const { data } = client.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') {
@@ -65,5 +75,11 @@ export function usePlayer(client: SupabaseClient | null = getSupabase()): UsePla
     if (client) setState({ status: 'signed-out' });
   }, [client]);
 
-  return { state, play, signOut: leave };
+  const forget = useCallback(async () => {
+    const ok = await deleteMyData(client);
+    if (ok) setState({ status: 'signed-out' });
+    return ok;
+  }, [client]);
+
+  return { state, play, signOut: leave, deleteMyData: forget };
 }

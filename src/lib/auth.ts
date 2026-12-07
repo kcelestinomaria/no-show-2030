@@ -135,3 +135,21 @@ export async function playAs(client: SupabaseClient | null, rawName: string): Pr
 export async function signOut(client: SupabaseClient | null): Promise<void> {
   await client?.auth.signOut();
 }
+
+/**
+ * Deletes the player's account (L23): their username goes, their written reasons are
+ * removed, and their decisions stay without anything pointing to them. Then signs out.
+ * Returns false if it failed, in which case nothing was deleted.
+ */
+export async function deleteMyData(client: SupabaseClient | null): Promise<boolean> {
+  if (!client) return false;
+  const { error } = await client.rpc('delete_my_data');
+  if (error) return false;
+  await client.auth.signOut();
+  return true;
+}
+
+/** Marks the player as active, so their account is not deleted as idle (L23). */
+export async function markSeen(client: SupabaseClient | null): Promise<void> {
+  await client?.rpc('i_am_here');
+}

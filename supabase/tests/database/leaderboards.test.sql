@@ -1,7 +1,7 @@
 -- L21: leaderboards and history. Run with `npm run db:test` (pgTAP).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(9);
 
 create function pg_temp.call_as(uid uuid, sql text) returns text
 language plpgsql as $$
@@ -39,7 +39,8 @@ select pg_temp.call_as('00000000-0000-0000-0000-0000000001a0',
 
 select is(
   (select players from runs where option_id = 'better-freight-utilisation'),
-  '[{"seat": "scania", "nickname": "Ada"}, {"seat": "hauliers", "nickname": "Bo"}]'::jsonb,
+  '[{"seat": "scania", "id": "00000000-0000-0000-0000-0000000001a0", "nickname": "Ada"},
+    {"seat": "hauliers", "id": "00000000-0000-0000-0000-0000000001b0", "nickname": "Bo"}]'::jsonb,
   'a run remembers who sat where, in seat order');
 select is((select room_code from runs where option_id = 'better-freight-utilisation'),
   (select code from game where option_id = 'better-freight-utilisation'),
@@ -63,6 +64,10 @@ select is(pg_temp.call_as('00000000-0000-0000-0000-0000000001b0',
 select is(pg_temp.call_as('00000000-0000-0000-0000-0000000001b0',
     'select count(*)::text from leaderboard where town_rank = 1'),
   '2', 'each town has its own first place');
+select is(pg_temp.call_as('00000000-0000-0000-0000-0000000001b0',
+    'select players::text from leaderboard where town = ''better-freight-utilisation'''),
+  '[{"seat": "scania", "nickname": "Ada"}, {"seat": "hauliers", "nickname": "Bo"}]',
+  'the leaderboard shows seats and names, not player ids');
 select throws_ok($$select pg_temp.call_as(null, 'select count(*)::text from leaderboard')$$,
   '42501', null, 'signed-out visitors cannot read the leaderboard');
 

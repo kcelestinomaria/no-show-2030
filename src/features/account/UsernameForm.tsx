@@ -1,5 +1,6 @@
 // The username box for guest sign-in (L17). Give it the result of usePlayer() so the
 // lobby and the game share one player. Renders nothing in offline mode.
+// Also shows what we collect, and lets a player delete their data (L23, docs/privacy.md).
 import { useId, useState, type FormEvent } from 'react';
 import { Button } from '../../ui';
 import { NICKNAME_MAX } from '../../lib/auth';
@@ -13,8 +14,9 @@ export interface UsernameFormProps {
 }
 
 export function UsernameForm({ account, submitLabel = 'Play' }: UsernameFormProps) {
-  const { state, play } = account;
+  const { state, play, deleteMyData } = account;
   const [editing, setEditing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -27,6 +29,40 @@ export function UsernameForm({ account, submitLabel = 'Play' }: UsernameFormProp
       <p className={styles.note} aria-live="polite">
         Checking who is playing…
       </p>
+    );
+  }
+
+  if (state.status === 'ready' && confirming) {
+    return (
+      <div className={styles.form} role="group" aria-label="Delete my data">
+        <p className={styles.warning}>
+          This deletes your username and takes your name off past games. Your answers stay in the
+          games you played, with nothing that points to you. This cannot be undone.
+        </p>
+        <div className={styles.row}>
+          <Button
+            variant="primary"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              const ok = await deleteMyData();
+              setBusy(false);
+              if (ok) setConfirming(false);
+              else setError('Could not delete your data. Check the connection and try again.');
+            }}
+          >
+            Delete my data
+          </Button>
+          <Button variant="ghost" disabled={busy} onClick={() => setConfirming(false)}>
+            Keep it
+          </Button>
+        </div>
+        {error && (
+          <p className={styles.error} role="alert">
+            {error}
+          </p>
+        )}
+      </div>
     );
   }
 
@@ -45,6 +81,9 @@ export function UsernameForm({ account, submitLabel = 'Play' }: UsernameFormProp
           }}
         >
           Change
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => setConfirming(true)}>
+          Delete my data
         </Button>
       </div>
     );
@@ -107,7 +146,10 @@ export function UsernameForm({ account, submitLabel = 'Play' }: UsernameFormProp
         </p>
       )}
       {!error && !renaming && (
-        <p className={styles.note}>Only your username is saved, with your runs and scores.</p>
+        <p className={styles.note}>
+          We save your username and your choices in the game, for our research. No email, no real
+          name. You can delete them at any time.
+        </p>
       )}
     </form>
   );

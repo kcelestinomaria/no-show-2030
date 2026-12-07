@@ -12,6 +12,7 @@ function account(state: PlayerState, result?: PlayResult): UsePlayer {
     state,
     play: vi.fn(async () => result ?? { ok: true as const, player: ada }),
     signOut: vi.fn(async () => {}),
+    deleteMyData: vi.fn(async () => true),
   };
 }
 
@@ -48,5 +49,22 @@ describe('UsernameForm', () => {
     expect(screen.getByText('Ada')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Change' }));
     expect(screen.getByLabelText('Username')).toHaveValue('Ada');
+  });
+
+  it('says what is saved before someone plays', () => {
+    render(<UsernameForm account={account({ status: 'signed-out' })} />);
+    expect(screen.getByText(/We save your username and your choices/)).toBeInTheDocument();
+  });
+
+  it("deletes a player's data only after they confirm", async () => {
+    const value = account({ status: 'ready', player: ada });
+    render(<UsernameForm account={value} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete my data' }));
+    expect(screen.getByText(/This cannot be undone/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+    expect(value.deleteMyData).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete my data' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete my data' }));
+    expect(value.deleteMyData).toHaveBeenCalledOnce();
   });
 });
