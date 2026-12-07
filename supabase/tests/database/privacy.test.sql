@@ -17,6 +17,15 @@ begin
 end;
 $$;
 
+-- Setup calls go through this, so they print nothing: pg_prove reads every printed line
+-- as test output, and a stray "ok" would count as a test.
+create function pg_temp.do_as(uid uuid, sql text) returns void
+language plpgsql as $$
+begin
+  perform pg_temp.call_as(uid, sql);
+end;
+$$;
+
 insert into auth.users (id, is_anonymous, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000002a0', true, '{"nickname": "Ada"}'),
   ('00000000-0000-0000-0000-0000000002b0', true, '{"nickname": "Bo"}'),
@@ -24,19 +33,19 @@ insert into auth.users (id, is_anonymous, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000002d0', false, '{"nickname": "Old Admin"}');
 
 -- Ada hosts, Bo plays hauliers and explains a decision.
-select pg_temp.call_as('00000000-0000-0000-0000-0000000002a0',
+select pg_temp.do_as('00000000-0000-0000-0000-0000000002a0',
   'select id::text from create_room(''better-freight-utilisation'')');
 create temp table game as select id from rooms;
 grant select on game to authenticated;
-select pg_temp.call_as('00000000-0000-0000-0000-0000000002b0',
+select pg_temp.do_as('00000000-0000-0000-0000-0000000002b0',
   format('select seat_key from claim_seat(%L, ''hauliers'')', (select id from game)));
-select pg_temp.call_as('00000000-0000-0000-0000-0000000002a0',
+select pg_temp.do_as('00000000-0000-0000-0000-0000000002a0',
   format('select seat_key from claim_seat(%L, ''scania'')', (select id from game)));
-select pg_temp.call_as('00000000-0000-0000-0000-0000000002a0',
+select pg_temp.do_as('00000000-0000-0000-0000-0000000002a0',
   format('select id::text from start_room(%L)', (select id from game)));
 create temp table played as select id from runs;
 grant select on played to authenticated;
-select pg_temp.call_as('00000000-0000-0000-0000-0000000002b0', format(
+select pg_temp.do_as('00000000-0000-0000-0000-0000000002b0', format(
   $$insert into run_events (run_id, kind, at_s, seat_key, payload) values (%L, 'decision', 10, 'hauliers',
     '{"rel": "x", "decider": "hauliers", "showedUp": true, "why": "I am Bo from Volvo"}') returning 'ok'$$,
   (select id from played)));
@@ -44,7 +53,7 @@ select pg_temp.call_as('00000000-0000-0000-0000-0000000002b0', format(
 select throws_ok($$select pg_temp.call_as(null, 'select delete_my_data()::text')$$,
   '42501', null, 'signed-out visitors cannot delete anything');
 
-select pg_temp.call_as('00000000-0000-0000-0000-0000000002b0', 'select delete_my_data()::text');
+select pg_temp.do_as('00000000-0000-0000-0000-0000000002b0', 'select delete_my_data()::text');
 
 select is((select count(*) from auth.users where id = '00000000-0000-0000-0000-0000000002b0'),
   0::bigint, 'delete_my_data deletes the account');
@@ -66,9 +75,9 @@ select is(private.forget_idle_guests(), 1, 'one idle guest is forgotten');
 select is((select count(*) from profiles where nickname = 'Old Admin'), 1::bigint,
   'an email account is kept');
 
-select pg_temp.call_as('00000000-0000-0000-0000-0000000002a0', 'select i_am_here()::text');
+select pg_temp.do_as('00000000-0000-0000-0000-0000000002a0', 'select i_am_here()::text');
 update profiles set last_seen_at = now() - interval '2 hours' where nickname = 'Ada';
-select pg_temp.call_as('00000000-0000-0000-0000-0000000002a0', 'select i_am_here()::text');
+select pg_temp.do_as('00000000-0000-0000-0000-0000000002a0', 'select i_am_here()::text');
 select ok((select last_seen_at > now() - interval '1 minute' from profiles where nickname = 'Ada'),
   'opening the game marks a player as seen');
 

@@ -17,6 +17,15 @@ begin
 end;
 $$;
 
+-- Setup calls go through this, so they print nothing: pg_prove reads every printed line
+-- as test output, and a stray "ok" would count as a test.
+create function pg_temp.do_as(uid uuid, sql text) returns void
+language plpgsql as $$
+begin
+  perform pg_temp.call_as(uid, sql);
+end;
+$$;
+
 insert into auth.users (id, is_anonymous, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000003a0', true, '{"nickname": "Ada"}'),
   ('00000000-0000-0000-0000-0000000003e0', false, '{"nickname": "Teacher"}');

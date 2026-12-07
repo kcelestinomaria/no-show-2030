@@ -17,24 +17,33 @@ begin
 end;
 $$;
 
+-- Setup calls go through this, so they print nothing: pg_prove reads every printed line
+-- as test output, and a stray "ok" would count as a test.
+create function pg_temp.do_as(uid uuid, sql text) returns void
+language plpgsql as $$
+begin
+  perform pg_temp.call_as(uid, sql);
+end;
+$$;
+
 insert into auth.users (id, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000001a0', '{"nickname": "Ada"}'),
   ('00000000-0000-0000-0000-0000000001b0', '{"nickname": "Bo"}');
 
 -- Ada hosts two games in different towns; Bo sits in the first.
-select pg_temp.call_as('00000000-0000-0000-0000-0000000001a0',
+select pg_temp.do_as('00000000-0000-0000-0000-0000000001a0',
   'select id::text from create_room(''better-freight-utilisation'')');
-select pg_temp.call_as('00000000-0000-0000-0000-0000000001a0',
+select pg_temp.do_as('00000000-0000-0000-0000-0000000001a0',
   'select id::text from create_room(''multimodal-logistics'')');
 create temp table game as
 select id, option_id, code from rooms order by option_id;
 grant select on game to authenticated;
 
-select pg_temp.call_as('00000000-0000-0000-0000-0000000001b0',
+select pg_temp.do_as('00000000-0000-0000-0000-0000000001b0',
   format('select seat_key from claim_seat(%L, ''hauliers'')', (select id from game where option_id = 'better-freight-utilisation')));
-select pg_temp.call_as('00000000-0000-0000-0000-0000000001a0',
+select pg_temp.do_as('00000000-0000-0000-0000-0000000001a0',
   format('select seat_key from claim_seat(%L, ''scania'')', (select id from game where option_id = 'better-freight-utilisation')));
-select pg_temp.call_as('00000000-0000-0000-0000-0000000001a0',
+select pg_temp.do_as('00000000-0000-0000-0000-0000000001a0',
   format('select id::text from start_room(%L)', id)) from game;
 
 select is(

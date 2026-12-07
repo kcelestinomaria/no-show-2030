@@ -19,6 +19,15 @@ begin
 end;
 $$;
 
+-- Setup calls go through this, so they print nothing: pg_prove reads every printed line
+-- as test output, and a stray "ok" would count as a test.
+create function pg_temp.do_as(uid uuid, sql text) returns void
+language plpgsql as $$
+begin
+  perform pg_temp.call_as(uid, sql);
+end;
+$$;
+
 create function pg_temp.room(host_name text) returns uuid
 language sql as $$
   select r.id from public.rooms r join public.profiles p on p.id = r.host_id
@@ -55,11 +64,11 @@ select throws_ok(
   $$select pg_temp.call_as('00000000-0000-0000-0000-0000000000a0', 'select code from create_room(''atlantis'')')$$,
   'P0001', 'unknown-town', 'a room needs a real town');
 
-select pg_temp.call_as('00000000-0000-0000-0000-0000000000d0',
+select pg_temp.do_as('00000000-0000-0000-0000-0000000000d0',
   'select code from create_room(''multimodal-logistics'')');
-select pg_temp.call_as('00000000-0000-0000-0000-0000000000d0',
+select pg_temp.do_as('00000000-0000-0000-0000-0000000000d0',
   'select code from create_room(''multimodal-logistics'')');
-select pg_temp.call_as('00000000-0000-0000-0000-0000000000d0',
+select pg_temp.do_as('00000000-0000-0000-0000-0000000000d0',
   'select code from create_room(''multimodal-logistics'')');
 select throws_ok(
   $$select pg_temp.call_as('00000000-0000-0000-0000-0000000000d0', 'select code from create_room(''multimodal-logistics'')')$$,
@@ -81,27 +90,27 @@ select throws_ok(
   $$select pg_temp.call_as('00000000-0000-0000-0000-0000000000c0', 'select seat_key from claim_seat(''00000000-0000-0000-0000-000000000999'', ''scania'')')$$,
   'P0001', 'not-found', 'a room that does not exist says so');
 
-select pg_temp.call_as('00000000-0000-0000-0000-0000000000b0',
+select pg_temp.do_as('00000000-0000-0000-0000-0000000000b0',
   format('select seat_key from claim_seat(%L, ''freight-customers'')', pg_temp.room('Ada')));
 select is(pg_temp.seat_of(pg_temp.room('Ada'), 'Bo'), 'freight-customers',
   'claiming another seat moves the player');
 select is((select user_id from seats where room_id = pg_temp.room('Ada') and seat_key = 'hauliers'),
   null, 'and frees the seat they left');
 
-select pg_temp.call_as('00000000-0000-0000-0000-0000000000b0',
+select pg_temp.do_as('00000000-0000-0000-0000-0000000000b0',
   format('select seat_key from claim_seat(%L, ''scania'')', pg_temp.room('Di')));
 select is(pg_temp.seat_of(pg_temp.room('Ada'), 'Bo'), null,
   'joining another open room frees the seat in the first');
-select pg_temp.call_as('00000000-0000-0000-0000-0000000000b0',
+select pg_temp.do_as('00000000-0000-0000-0000-0000000000b0',
   format('select seat_key from claim_seat(%L, ''hauliers'')', pg_temp.room('Ada')));
 
-select pg_temp.call_as('00000000-0000-0000-0000-0000000000c0',
+select pg_temp.do_as('00000000-0000-0000-0000-0000000000c0',
   format('select seat_key from claim_seat(%L, ''technology-providers'')', pg_temp.room('Ada')));
 select is(pg_temp.call_as('00000000-0000-0000-0000-0000000000c0',
     format('select ''left'' from leave_seat(%L)', pg_temp.room('Ada'))), 'left',
   'a player can leave their seat');
 select is(pg_temp.seat_of(pg_temp.room('Ada'), 'Cy'), null, 'and the seat is empty again');
-select pg_temp.call_as('00000000-0000-0000-0000-0000000000c0',
+select pg_temp.do_as('00000000-0000-0000-0000-0000000000c0',
   format('select seat_key from claim_seat(%L, ''technology-providers'')', pg_temp.room('Ada')));
 
 -- Start ----------------------------------------------------------------------------------
@@ -136,10 +145,10 @@ select is(pg_temp.call_as('00000000-0000-0000-0000-0000000000a0', 'select id::te
   pg_temp.room('Ada')::text, 'and the room a host runs');
 
 update rooms set last_active_at = now() - interval '1 hour' where id = pg_temp.room('Ada');
-select pg_temp.call_as('00000000-0000-0000-0000-0000000000d0', format('select touch_room(%L)::text', pg_temp.room('Ada')));
+select pg_temp.do_as('00000000-0000-0000-0000-0000000000d0', format('select touch_room(%L)::text', pg_temp.room('Ada')));
 select ok((select last_active_at < now() - interval '59 minutes' from rooms where id = pg_temp.room('Ada')),
   'someone outside the room cannot keep it alive');
-select pg_temp.call_as('00000000-0000-0000-0000-0000000000c0', format('select touch_room(%L)::text', pg_temp.room('Ada')));
+select pg_temp.do_as('00000000-0000-0000-0000-0000000000c0', format('select touch_room(%L)::text', pg_temp.room('Ada')));
 select ok((select last_active_at > now() - interval '1 minute' from rooms where id = pg_temp.room('Ada')),
   'a member keeps the room alive');
 
@@ -148,7 +157,7 @@ select ok((select last_active_at > now() - interval '1 minute' from rooms where 
 select throws_ok(
   format($$select pg_temp.call_as('00000000-0000-0000-0000-0000000000b0', 'select end_room(''%s'')::text')$$, pg_temp.room('Ada')),
   'P0001', 'not-host', 'only the host ends the room');
-select pg_temp.call_as('00000000-0000-0000-0000-0000000000a0', format('select end_room(%L, 250)::text', pg_temp.room('Ada')));
+select pg_temp.do_as('00000000-0000-0000-0000-0000000000a0', format('select end_room(%L, 250)::text', pg_temp.room('Ada')));
 select is((select status::text from rooms where id = pg_temp.room('Ada')), 'finished',
   'ending a game finishes the room');
 select ok((select finished_at is not null and clock_used_s = 250 from runs where room_id = pg_temp.room('Ada')),
