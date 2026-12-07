@@ -1,7 +1,7 @@
 -- L16: who can read and write what. Run with `npm run db:test` (pgTAP).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(36);
 
 -- Run a statement as a signed-in user (or as anon when uid is null), then switch back.
 -- Role changes roll back with the statement if it fails.
@@ -70,10 +70,10 @@ select throws_ok($$select pg_temp.count_as(null, 'select 1 from rooms')$$,
 
 -- Rooms and seats ----------------------------------------------------------------------
 
-select is(pg_temp.as_user('00000000-0000-0000-0000-00000000000a',
-  $$insert into rooms (code, option_id, host_id)
-    values ('ABCDEF', 'better-freight-utilisation', '00000000-0000-0000-0000-00000000000a')$$),
-  1, 'a player can open a room they host');
+-- Players open rooms through create_room() (L18, tested in rooms.test.sql). Here the
+-- room is made directly, to test the table's own rules.
+insert into rooms (code, option_id, host_id)
+values ('ABCDEF', 'better-freight-utilisation', '00000000-0000-0000-0000-00000000000a');
 select is((select count(*) from seats s join rooms r on r.id = s.room_id where r.code = 'ABCDEF'),
   4::bigint, 'a Better Freight Utilisation room gets exactly 4 seats');
 select is((select seat_key from seats s join rooms r on r.id = s.room_id
@@ -81,32 +81,33 @@ select is((select seat_key from seats s join rooms r on r.id = s.room_id
 select throws_ok(
   $$select pg_temp.as_user('00000000-0000-0000-0000-00000000000a',
     'insert into rooms (code, option_id, host_id) values (''GHJKLM'', ''multimodal-logistics'', ''00000000-0000-0000-0000-00000000000b'')')$$,
-  '42501', null, 'a player cannot open a room in someone else''s name');
+  '42501', null, 'players cannot insert rooms directly (that is create_room, L18)');
 select throws_ok(
-  $$select pg_temp.as_user('00000000-0000-0000-0000-00000000000a',
-    'insert into rooms (code, option_id, host_id) values (''ABC0EF'', ''multimodal-logistics'', ''00000000-0000-0000-0000-00000000000a'')')$$,
+  $$insert into rooms (code, option_id, host_id)
+    values ('ABC0EF', 'multimodal-logistics', '00000000-0000-0000-0000-00000000000a')$$,
   '23514', null, 'room codes leave out look-alike characters');
 select throws_ok(
-  $$select pg_temp.as_user('00000000-0000-0000-0000-00000000000a',
-    'insert into rooms (code, option_id, host_id) values (''ABCDEF'', ''multimodal-logistics'', ''00000000-0000-0000-0000-00000000000a'')')$$,
+  $$insert into rooms (code, option_id, host_id)
+    values ('ABCDEF', 'multimodal-logistics', '00000000-0000-0000-0000-00000000000a')$$,
   '23505', null, 'two rooms cannot share a code');
 select throws_ok(
-  $$select pg_temp.as_user('00000000-0000-0000-0000-00000000000a',
-    'insert into rooms (code, option_id, host_id) values (''QRSTUV'', ''no-such-town'', ''00000000-0000-0000-0000-00000000000a'')')$$,
+  $$insert into rooms (code, option_id, host_id)
+    values ('QRSTUV', 'no-such-town', '00000000-0000-0000-0000-00000000000a')$$,
   '23503', null, 'a room needs a real town');
 select is(pg_temp.count_as('00000000-0000-0000-0000-00000000000c', 'select 1 from rooms'),
   1::bigint, 'any signed-in player can browse rooms');
-select is(pg_temp.as_user('00000000-0000-0000-0000-00000000000c',
-  $$update rooms set status = 'closed' where code = 'ABCDEF'$$),
-  0, 'only the host can change a room');
 select throws_ok(
   $$select pg_temp.as_user('00000000-0000-0000-0000-00000000000a',
-    'update rooms set option_id = ''multimodal-logistics'' where code = ''ABCDEF''')$$,
-  '42501', null, 'the host cannot change the town once seats exist');
+    'update rooms set status = ''playing'' where code = ''ABCDEF''')$$,
+  '42501', null, 'not even the host changes a room directly (that is start_room, L18)');
+select throws_ok(
+  $$update rooms set option_id = 'multimodal-logistics' where code = 'ABCDEF'$$,
+  'P0001', 'a room''s code, host and strategy cannot change',
+  'a room''s town cannot change once its seats exist');
 select throws_ok(
   $$select pg_temp.as_user('00000000-0000-0000-0000-00000000000b',
     'update seats set user_id = ''00000000-0000-0000-0000-00000000000b'', claimed_at = now() where seat_key = ''hauliers''')$$,
-  '42501', null, 'players cannot claim seats directly (that is the rooms API, L18)');
+  '42501', null, 'players cannot claim seats directly (that is claim_seat, L18)');
 
 -- The same player cannot hold two seats, and a seat holds one player.
 update seats set user_id = '00000000-0000-0000-0000-00000000000b', claimed_at = now()
@@ -125,7 +126,7 @@ select '00000000-0000-0000-0000-0000000000f1', id, option_id, 'rdi-1.0.0' from r
 select throws_ok(
   $$select pg_temp.as_user('00000000-0000-0000-0000-00000000000a',
     'insert into runs (option_id, model_version) values (''multimodal-logistics'', ''rdi-1.0.0'')')$$,
-  '42501', null, 'players cannot create runs directly (L18)');
+  '42501', null, 'players cannot create runs directly (that is start_room, L18)');
 select is(pg_temp.as_user('00000000-0000-0000-0000-00000000000b',
   $$insert into run_events (run_id, kind, at_s, seat_key, payload) values
     ('00000000-0000-0000-0000-0000000000f1', 'decision', 12.5, 'hauliers',
