@@ -25,7 +25,8 @@
     "db:new": "supabase migration new",
     "db:lint": "supabase db lint --fail-on error",
     "db:test": "supabase test db",
-    "build:score": "node scripts/build-score.mjs"
+    "build:score": "node scripts/build-score.mjs",
+    "load-test": "node --env-file=.env.local scripts/load-test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
