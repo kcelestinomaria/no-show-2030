@@ -6,7 +6,9 @@ import { SystemMap } from '../system-map';
 import { drawFrame, makeScenery } from './draw';
 import type { Decision, DriveResult } from './Drive';
 import { formatClock, roundClockSeconds } from './rules';
+import { placeOnServer } from './rooms/backend';
 import { placeOf, ranked, saveRun } from './rooms/leaderboard';
+import { PlaytestPanel } from './PlaytestPanel';
 import { Scorecard, toRunLog } from './Scorecard';
 import { buildTown, emojiFor, type Town } from './town';
 import styles from './Play.module.css';
@@ -261,6 +263,7 @@ export function RoomDone({
   runId,
   team,
   finishedAt,
+  server,
 }: {
   option: Option;
   result: DriveResult;
@@ -271,11 +274,25 @@ export function RoomDone({
   team?: string;
   /** When the round ended, for the leaderboard. */
   finishedAt?: number;
+  /** The run was scored on the server: its place comes from there, not this browser. */
+  server?: boolean;
 }) {
   const town = useMemo(() => buildTown(option), [option]);
-  // The leaderboard, ranked by par. Saved once per run.
-  const place = useMemo(() => {
-    if (!runId) return undefined;
+  const [serverPlace, setServerPlace] = useState<{ n: number; of: number }>();
+  useEffect(() => {
+    if (!server || !runId) return;
+    let on = true;
+    void placeOnServer(option.id, runId).then(
+      (p) => on && setServerPlace(p),
+      () => {},
+    );
+    return () => {
+      on = false;
+    };
+  }, [server, runId, option.id]);
+  // The leaderboard, ranked by par. Saved once per run, in this browser when offline.
+  const localPlace = useMemo(() => {
+    if (!runId || server) return undefined;
     const score = scoreRun(buildContext(option), toRunLog(option, result));
     const runs = saveRun({
       id: runId,
@@ -288,7 +305,8 @@ export function RoomDone({
     });
     const n = placeOf(runs, runId, option.id);
     return n === null ? undefined : { n, of: ranked(runs, option.id).length };
-  }, [runId, team, option, result, finishedAt]);
+  }, [runId, team, option, result, finishedAt, server]);
+  const place = server ? serverPlace : localPlace;
   const [selected, setSelected] = useState<string | null>(null);
   const { log } = result;
   const showed = log.filter((d) => d.outcome === 'showed-up').length;
@@ -340,6 +358,16 @@ export function RoomDone({
           ))}
         </ol>
       </section>
+
+      {runId && (
+        <PlaytestPanel
+          option={option}
+          result={result}
+          runId={runId}
+          endedAt={finishedAt ?? 0}
+          stopsTotal={town.missions.length}
+        />
+      )}
 
       <details className={styles.planCard}>
         <summary>The plan, if everyone had shown up</summary>

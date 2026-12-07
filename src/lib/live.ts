@@ -38,6 +38,10 @@ export type LiveMessage =
       showedUp: boolean;
       faded?: boolean;
       seconds?: number;
+      /** The company came back with this share for Scania instead (showedUp is false). */
+      counter?: number;
+      /** Their reason, in one sentence. */
+      why?: string;
     }
   | { type: 'clock'; remainingS: number; running: boolean }
   | { type: 'state'; state: unknown }

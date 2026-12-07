@@ -11,9 +11,12 @@ import { AskPanel, mood, type Ask } from './Negotiation';
 import { PlayApp, screenFromHash } from './PlayApp';
 import { Presenter } from './Presenter';
 import { placeOf, ranked, readRuns, saveRun } from './rooms/leaderboard';
-import { createLocalRooms, memoryStore, rooms } from './rooms/local';
+import type { LiveRoom } from '../../lib/live';
+import { normaliseCode, RoomError } from '../../lib/rooms';
+import { driverLink, sendAnswer } from './liveGame';
+import { localNotifier, localRooms, memoryStore } from './rooms/local';
+import { localLive, memoryTransports, screenCode, screenLive } from './rooms/localLive';
 import { getPlayer, setPlayerName } from './rooms/player';
-import { makeCode, normaliseCode } from './rooms/service';
 import { ParChart, profileOf, Radar, TensionGauge } from './ScoreVisuals';
 import { buildTown } from './town';
 
@@ -22,8 +25,8 @@ beforeEach(() => {
   window.sessionStorage.clear();
 });
 
-const alice = { id: 'a', name: 'Alice' };
-const bob = { id: 'b', name: 'Bob' };
+const alice = { id: 'a', nickname: 'Alice' };
+const bob = { id: 'b', nickname: 'Bob' };
 
 describe('seats', () => {
   it('match the plan: 4, 6, 6 and 8 seats, Scania first', () => {
@@ -50,78 +53,156 @@ describe('players', () => {
   });
 });
 
-describe('room codes', () => {
-  it('are four letters that are easy to read out loud', () => {
-    for (let i = 0; i < 50; i++) expect(makeCode()).toMatch(/^[A-HJ-NP-Z]{4}$/);
-    expect(normaliseCode(' ab-cd9e ')).toBe('ABCD');
+describe('codes', () => {
+  it('six characters for a room, four letters for a one-screen big screen', () => {
+    for (let i = 0; i < 50; i++) expect(screenCode()).toMatch(/^[A-HJ-NP-Z]{4}$/);
+    expect(normaliseCode(' ab-c d2 ')).toBe('ABCD2');
   });
 });
 
-describe('the local room service', () => {
-  const svc = () => createLocalRooms(memoryStore(), () => 1000);
+describe('the local rooms (Luke’s rooms API, in this browser)', () => {
   const seats = seatsForOption(options[0].id);
+  const pair = (now: () => number = () => 1000) => {
+    const store = memoryStore();
+    const notify = localNotifier();
+    return {
+      a: localRooms(alice, store, now, notify),
+      b: localRooms(bob, store, now, notify),
+    };
+  };
+  const code = (p: Promise<unknown>) =>
+    p.then(
+      () => 'ok',
+      (e: unknown) => (e instanceof RoomError ? e.code : 'other'),
+    );
 
   it('creates a room, lists it, and finds it by code', async () => {
-    const s = svc();
-    const room = await s.create(options[0].id, seats, alice);
+    const { a, b } = pair();
+    const room = await a.createRoom(options[0].id);
+    expect(room.code).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
     expect(room.seats).toHaveLength(4);
-    expect(await s.list()).toHaveLength(1);
-    expect((await s.get(room.code))?.hostName).toBe('Alice');
-    expect(await s.get('ZZZZ')).toBeNull();
+    expect(await b.listOpenRooms()).toHaveLength(1);
+    expect((await b.findRoom(room.code.toLowerCase())).hostName).toBe('Alice');
+    expect(await code(b.findRoom('ZZZZZZ'))).toBe('not-found');
+    expect(await code(localRooms(null, memoryStore()).listOpenRooms())).toBe('signed-out');
   });
 
-  it('gives a seat to one person only', async () => {
-    const s = svc();
-    const room = await s.create(options[0].id, seats, alice);
-    expect((await s.claimSeat(room.code, 'scania', alice)).ok).toBe(true);
-    expect(await s.claimSeat(room.code, 'scania', bob)).toEqual({ ok: false, reason: 'taken' });
-    expect(await s.claimSeat(room.code, 'nobody', bob)).toEqual({ ok: false, reason: 'no-seat' });
+  it('gives a seat to one person only, and moves a player rather than giving two', async () => {
+    const { a, b } = pair();
+    const room = await a.createRoom(options[0].id);
+    await a.claimSeat(room.id, 'scania');
+    expect(await code(b.claimSeat(room.id, 'scania'))).toBe('seat-taken');
+    expect(await code(b.claimSeat(room.id, 'nobody'))).toBe('unknown-seat');
+    await b.claimSeat(room.id, seats[1]);
+    const moved = await b.claimSeat(room.id, seats[2]);
+    expect(moved.seats.filter((x) => x.playerId === 'b').map((x) => x.key)).toEqual([seats[2]]);
   });
 
-  it('moves a player who picks another seat, so nobody holds two', async () => {
-    const s = svc();
-    const room = await s.create(options[0].id, seats, alice);
-    await s.claimSeat(room.code, 'scania', alice);
-    const r = await s.claimSeat(room.code, seats[1], alice);
-    expect(r.ok && r.room.seats.filter((x) => x.playerId === 'a').map((x) => x.actorId)).toEqual([
-      seats[1],
-    ]);
+  it('starts only for the host, and then takes nobody new', async () => {
+    const { a, b } = pair();
+    const room = await a.createRoom(options[0].id);
+    expect(await code(b.startRoom(room.id))).toBe('not-host');
+    const { runId } = await a.startRoom(room.id, 300);
+    expect(runId).toMatch(/^local-/);
+    expect(await b.listOpenRooms()).toHaveLength(0);
+    expect(await code(b.claimSeat(room.id, seats[1]))).toBe('not-open');
+    await a.endRoom(room.id);
+    expect((await b.getRoom(room.id)).status).toBe('finished');
   });
 
-  it('starts only for the host, and only with a driver', async () => {
-    const s = svc();
-    const room = await s.create(options[0].id, seats, alice);
-    expect(await s.start(room.code, 'a')).toBeNull();
-    await s.claimSeat(room.code, 'scania', bob);
-    expect(await s.start(room.code, 'b')).toBeNull();
-    expect((await s.start(room.code, 'a'))?.status).toBe('playing');
-    expect(await s.list()).toHaveLength(0);
-    expect(await s.claimSeat(room.code, seats[1], alice)).toEqual({
-      ok: false,
-      reason: 'started',
-    });
-  });
-
-  it('cleans up rooms nobody used for hours', async () => {
+  it('caps a host at three rooms, and cleans up rooms nobody used', async () => {
     let now = 0;
-    const s = createLocalRooms(memoryStore(), () => now);
-    await s.create(options[0].id, seats, alice);
+    const { a } = pair(() => now);
+    for (let i = 0; i < 3; i++) await a.createRoom(options[0].id);
+    expect(await code(a.createRoom(options[0].id))).toBe('too-many-rooms');
     now = 4 * 60 * 60 * 1000;
-    expect(await s.list()).toHaveLength(0);
+    expect(await a.listOpenRooms()).toHaveLength(0);
   });
 
-  it('tells watchers about changes, snapshots and answers', async () => {
-    const s = svc();
-    const room = await s.create(options[0].id, seats, alice);
+  it('tells watchers about changes, and finds your room again after a reload', async () => {
+    const { a, b } = pair();
+    const room = await a.createRoom(options[0].id);
     const seen = vi.fn();
-    const answers = vi.fn();
-    const stop = s.watch(room.code, seen);
-    s.watchAnswers(room.code, answers);
-    await s.claimSeat(room.code, 'scania', alice);
-    expect(seen).toHaveBeenCalledWith(expect.objectContaining({ code: room.code }));
-    s.answer(room.code, { rel: 'x', kind: 'yes', why: '', fade: false });
-    expect(answers).toHaveBeenCalledWith(expect.objectContaining({ rel: 'x' }));
+    const stop = a.watchRoom(room.id, seen);
+    await b.claimSeat(room.id, seats[1]);
+    expect(seen).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        seats: expect.arrayContaining([expect.objectContaining({ nickname: 'Bob' })]),
+      }),
+    );
+    expect((await b.myRoom())?.id).toBe(room.id);
     stop();
+  });
+});
+
+describe('the live channel without a backend', () => {
+  const town0 = buildTown(options[0]);
+  const join = (net: ReturnType<typeof memoryTransports>, id: string, seat: string | null) =>
+    localLive({ roomId: 'r', hostId: 'host', me: { id, nickname: id, seat } }, net());
+
+  it('only takes the game from the host, and answers a late screen with the game so far', async () => {
+    const net = memoryTransports();
+    const host = join(net, 'host', 'scania');
+    const states = vi.fn();
+    const sneaky = join(net, 'sneaky', 'hauliers');
+    const link = driverLink({
+      live: host,
+      roomId: 'r',
+      presentCode: 'ABC234',
+      runId: null,
+      client: null,
+      seatOf: () => 'bot',
+    });
+    const part = {
+      optionId: options[0].id,
+      state: newGame(town0, 'room'),
+      log: [],
+      infractions: [],
+      ask: null,
+      finished: false,
+      bots: true,
+    };
+    link.publish(part);
+    const watcher: LiveRoom = join(net, 'watcher', null);
+    watcher.on('state', states);
+    sneaky.send({ type: 'state', state: { fake: true } });
+    await Promise.resolve();
+    await Promise.resolve();
+    // Both late screens asked for a sync; the fake state from a non-host never arrives.
+    expect(states).toHaveBeenCalled();
+    for (const [m] of states.mock.calls) {
+      expect(m.from).toBe('host');
+      expect(m.state).toMatchObject({ roomId: 'r', seq: 1 });
+    }
+  });
+
+  it('carries a company’s answer, counter and reason to the driver', () => {
+    const net = memoryTransports();
+    const host = join(net, 'host', 'scania');
+    const company = join(net, 'c', 'hauliers');
+    const got = vi.fn();
+    driverLink({
+      live: host,
+      roomId: 'r',
+      presentCode: 'X',
+      runId: null,
+      client: null,
+      seatOf: () => 'remote',
+    }).onAnswer(got);
+    sendAnswer(company, 'hauliers', {
+      rel: 'm1',
+      kind: 'counter',
+      counter: 0.3,
+      why: 'Fairer',
+      fade: false,
+    });
+    expect(got).toHaveBeenCalledWith({
+      rel: 'm1',
+      kind: 'counter',
+      counter: 0.3,
+      why: 'Fairer',
+      fade: false,
+    });
   });
 });
 
@@ -141,35 +222,31 @@ describe('the leaderboard', () => {
 });
 
 describe('links', () => {
-  it('opens a big screen or a lobby from the address', () => {
+  it('opens a big screen or a room from the address', () => {
     expect(screenFromHash('#present=abcd')).toEqual({ name: 'present', code: 'ABCD' });
-    expect(screenFromHash('#join=WXYZ')).toEqual({ name: 'rooms', code: 'WXYZ' });
-    setPlayerName('Sam');
-    expect(screenFromHash('#join=WXYZ')).toEqual({ name: 'lobby', code: 'WXYZ' });
+    expect(screenFromHash('#present=abc234')).toEqual({ name: 'present', code: 'ABC234' });
+    expect(screenFromHash('#join=abc234')).toEqual({ name: 'rooms', code: 'ABC234' });
+    expect(screenFromHash('#join=WXYZ')).toEqual({ name: 'start' });
     expect(screenFromHash('#nonsense')).toEqual({ name: 'start' });
   });
 });
 
 describe('the lobby', () => {
-  it('creates a room, shows its seats, and lets the host take the driver’s seat', async () => {
+  it('creates a room with the host in the driver’s seat, ready to start', async () => {
     const user = userEvent.setup();
     render(<PlayApp />);
     await user.click(screen.getByRole('button', { name: /Rooms/ }));
     await user.click(screen.getByRole('button', { name: /New room/ }));
-    expect(screen.getByRole('alert')).toHaveTextContent(/nickname/);
+    expect(screen.getByRole('alert')).toHaveTextContent(/Pick a name/);
     await user.type(screen.getByRole('textbox', { name: /nickname/i }), 'Sam');
     await user.click(screen.getByRole('button', { name: /New room/ }));
     await user.click(screen.getByRole('button', { name: new RegExp(options[0].title) }));
     expect(await screen.findByText('Room code')).toBeInTheDocument();
-    const seatButtons = screen.getAllByRole('button', { pressed: false });
-    expect(seatButtons.length).toBeGreaterThanOrEqual(4);
-    const start = screen.getByRole('button', { name: /Start/ });
-    expect(start).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: /Scania/ }));
     expect(
-      await screen.findByRole('button', { name: /Scania/, pressed: true }),
+      await screen.findByRole('button', { name: /Scania.*You drive/, pressed: true }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Start/ })).toBeEnabled();
+    expect(screen.getAllByRole('button', { name: /bot for now/ })).toHaveLength(3);
+    expect(screen.getByRole('button', { name: /Start \(1 person\)/ })).toBeEnabled();
   });
 });
 
@@ -274,12 +351,14 @@ describe('the scorecard pictures (N23)', () => {
 });
 
 describe('the big screen (N22)', () => {
-  it('waits for a room, then shows the live score and what was decided', async () => {
-    render(<Presenter code="ABCD" />);
+  it('waits for a round, then shows the live score and what was decided', async () => {
+    render(<Presenter code="ABCD" me={{ id: 'v', nickname: 'Big screen' }} />);
     expect(screen.getByText('ABCD')).toBeInTheDocument();
+    const host = localLive(screenLive('ABCD', 'scania'));
     const state = newGame(town, 'room');
     const snap: Snapshot = {
-      code: 'ABCD',
+      roomId: 'local-ABCD',
+      runId: null,
       optionId: options[0].id,
       seq: 1,
       state,
@@ -301,10 +380,11 @@ describe('the big screen (N22)', () => {
       finished: false,
       bots: true,
     };
-    act(() => rooms().publish('ABCD', snap));
+    act(() => host.send({ type: 'state', state: snap }));
     expect(await screen.findByText(options[0].title)).toBeInTheDocument();
     expect(screen.getByText(/Scania is making .* an offer/)).toBeInTheDocument();
     expect(screen.getByText(/“Too greedy”/)).toBeInTheDocument();
     expect(screen.getByText('Score')).toBeInTheDocument();
+    host.close();
   });
 });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { DecisionRecord, Infraction } from '../../model';
+import type { Infraction } from '../../model';
 import { REDUCED_MOTION, useMediaQuery } from '../../lib/useMediaQuery';
 import { confetti, drawFrame, makeScenery, type Camera, type Particle } from './draw';
 import {
@@ -18,6 +18,7 @@ import {
   type Outcome,
 } from './engine';
 import type { LiveAsk, LiveLink, RemoteAnswer, Who } from './live';
+import { toRecord } from './liveGame';
 import { AskPanel, type Ask, type Deal } from './Negotiation';
 import { createPolice, RULES, type PatrolPhase } from './police';
 import { formatClock, roundClockSeconds } from './rules';
@@ -41,6 +42,9 @@ export interface Decision {
   seconds?: number;
   /** A bot answered for this company. */
   bot?: boolean;
+  /** The deciding seat's id, such as 'hauliers'. */
+  seat?: string;
+  /** The deciding company's name, for people to read. */
   decider: string;
   from: string;
   label: string;
@@ -50,6 +54,8 @@ export interface Decision {
   why: string;
   /** The old relationship the room let fade, if any. */
   faded?: string;
+  /** Round-clock seconds used when this answer came: for the playtest sheet. */
+  at?: number;
 }
 
 export interface DriveResult {
@@ -108,18 +114,6 @@ const KEYS: Record<string, [number, number]> = {
 /** Typing in the panel must not drive the truck or honk. */
 function isTyping(e: KeyboardEvent): boolean {
   return e.target instanceof HTMLElement && !!e.target.closest('input, textarea, button');
-}
-
-/** A logged answer, as the model's run log would hold it. */
-function toRecord(d: Decision): DecisionRecord {
-  return {
-    rel: d.rel,
-    decider: d.decider,
-    showedUp: d.outcome === 'showed-up',
-    share: d.share,
-    seconds: d.seconds,
-    faded: d.faded !== undefined,
-  };
 }
 
 /** The negotiation as other screens see it. */
@@ -190,7 +184,6 @@ export function Drive({
   const police = useRef(createPolice());
   const honked = useRef(false);
   const finished = useRef(false);
-  const seq = useRef(0);
   const onDoneRef = useRef(onDone);
   useEffect(() => {
     onDoneRef.current = onDone;
@@ -215,11 +208,8 @@ export function Drive({
 
   const publish = useCallback(() => {
     if (!link) return;
-    seq.current += 1;
     link.publish({
-      code: link.code,
       optionId: town.optionId,
-      seq: seq.current,
       state: game.current,
       log: log.current,
       infractions: police.current.infractions(),
@@ -539,6 +529,7 @@ export function Drive({
           share: deal.share,
           seconds: deal.seconds,
           bot: deal.bot,
+          seat: mission.decider,
           decider: name(mission.decider),
           from: name(mission.from),
           label: mission.label,
@@ -550,6 +541,7 @@ export function Drive({
             letFade && mission.replaces
               ? `${name(mission.replaces.from)} ${mission.replaces.label} ${name(mission.replaces.to)}`
               : undefined,
+          at: Math.round(state.clock.usedS * 10) / 10,
         },
       ];
       setAsk(null);
@@ -668,7 +660,7 @@ export function Drive({
           {room && link && (
             <a
               className={styles.round}
-              href={`/play/#present=${link.code}`}
+              href={`/play/#present=${link.presentCode}`}
               target="_blank"
               rel="noreferrer"
               aria-label="Open the big screen for the room"

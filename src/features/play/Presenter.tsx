@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { ROOM_CODE, type RoomView } from '../../lib/rooms';
 import { buildContext, scoreRun } from '../../model';
-import type { Snapshot } from './live';
+import { useLiveGame } from './liveGame';
 import { LiveTown, resultOf } from './LiveTown';
 import { optionById } from './Lobby';
-import { readRuns, ranked } from './rooms/leaderboard';
-import { rooms } from './rooms/local';
-import type { Room } from './rooms/service';
+import { bestRuns, roomsApi, useLiveRoom, type BoardRow, type Me } from './rooms/backend';
+import { localLive, screenLive } from './rooms/localLive';
 import { formatClock } from './rules';
 import { toRunLog } from './Scorecard';
 import { TensionGauge, useCountUp } from './ScoreVisuals';
@@ -15,31 +15,48 @@ import ui from './Rooms.module.css';
 
 // N22: the big screen. The whole town, live, with the score moving as the room decides,
 // the clock, what each company just said, and how this room compares with the others.
-// Read-only: spectators watch here instead of taking a seat.
+// Read-only: spectators watch here instead of taking a seat. A six-character code is a room
+// (Luke's rooms and live channel); a four-letter code is a one-screen round in this browser.
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-export function Presenter({ code }: { code: string }) {
-  const [snap, setSnap] = useState<Snapshot | null>(null);
-  const [room, setRoom] = useState<Room | null>(null);
-  const last = useRef(0);
+export function Presenter({ code, me }: { code: string; me: Me }) {
+  const isRoom = ROOM_CODE.test(code);
+  const [room, setRoom] = useState<RoomView | null>(null);
+  const [missing, setMissing] = useState(false);
 
   useEffect(() => {
-    const svc = rooms();
-    void svc.get(code).then(setRoom);
-    const stopRoom = svc.watch(code, setRoom);
-    const stopGame = svc.watchGame(code, (s) => {
-      if (s.seq < last.current) return;
-      last.current = s.seq;
-      setSnap(s);
-    });
+    if (!isRoom) return;
+    const api = roomsApi(me);
+    let stop = () => {};
+    let on = true;
+    void api.findRoom(code).then(
+      (found) => {
+        if (!on) return;
+        setRoom(found);
+        stop = api.watchRoom(found.id, (r) => r && setRoom(r));
+      },
+      () => on && setMissing(true),
+    );
     return () => {
-      stopRoom();
-      stopGame();
+      on = false;
+      stop();
     };
-  }, [code]);
+  }, [code, isRoom, me]);
 
-  const optionId = snap?.optionId ?? room?.optionId;
+  const live = useLiveRoom(
+    isRoom
+      ? room && {
+          roomId: room.id,
+          hostId: room.hostId,
+          me: { id: me.id, nickname: me.nickname, seat: null },
+        }
+      : screenLive(code, null),
+    isRoom ? undefined : localLive,
+  );
+  const { snap, truck, clockLeft } = useLiveGame(live);
+
+  const optionId = snap?.optionId ?? room?.town;
   const option = optionId ? optionById(optionId) : undefined;
   const town = useMemo(() => (option ? buildTown(option) : null), [option]);
 
@@ -53,20 +70,26 @@ export function Presenter({ code }: { code: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [option, decided, fines, snap?.finished]);
 
-  const board = useMemo(
-    () => (optionId ? ranked(readRuns(), optionId).slice(0, 5) : []),
-    // Read again when a round ends, so the new run shows up.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [optionId, snap?.finished],
-  );
+  const board = useBoard(optionId, !!snap?.finished);
 
   const shown = useCountUp(Math.round(score?.rdi ?? 0), 600);
+
+  if (missing) {
+    return (
+      <main className={ui.presenter}>
+        <div className={ui.waiting}>
+          <p className={ui.bigCode}>{code}</p>
+          <p>No room with this code. It may have closed.</p>
+        </div>
+      </main>
+    );
+  }
 
   if (!town || !option) {
     return (
       <main className={ui.presenter}>
         <div className={ui.waiting}>
-          <p className={ui.codeLabel}>Join at /play/ with the code</p>
+          <p className={ui.codeLabel}>{isRoom ? 'Join at /play/ with the code' : 'Big screen'}</p>
           <p className={ui.bigCode}>{code}</p>
           <p>Waiting for the room to start…</p>
         </div>
@@ -75,11 +98,13 @@ export function Presenter({ code }: { code: string }) {
   }
 
   const state = snap?.state ?? null;
+  // The host announces the clock every second; a snapshot's clock is older.
   const left =
-    state && state.clock.allowedS !== null ? state.clock.allowedS - state.clock.usedS : null;
+    clockLeft ??
+    (state && state.clock.allowedS !== null ? state.clock.allowedS - state.clock.usedS : null);
   const ask = snap?.ask;
   const recent = (snap?.log ?? []).slice(-5).reverse();
-  const people = room?.seats.filter((s) => s.playerId) ?? [];
+  const people = room?.seats.filter((s) => s.playerId && s.key !== 'scania') ?? [];
 
   return (
     <main className={ui.presenter}>
@@ -91,6 +116,7 @@ export function Presenter({ code }: { code: string }) {
         <LiveTown
           town={town}
           state={state}
+          truck={truck}
           view="whole"
           label="The whole town, live. Green and orange roads showed up, red broken roads are no-shows."
         />
@@ -158,7 +184,7 @@ export function Presenter({ code }: { code: string }) {
               At the table
             </h2>
             <p className={ui.muted}>
-              {people.map((s) => `${building(town, s.actorId).emoji} ${s.playerName}`).join(' · ')}
+              {people.map((s) => `${building(town, s.key).emoji} ${s.nickname}`).join(' · ')}
             </p>
           </section>
         )}
@@ -184,4 +210,26 @@ export function Presenter({ code }: { code: string }) {
       </aside>
     </main>
   );
+}
+
+/** The best runs in this town, read again when a round ends. */
+function useBoard(optionId: string | undefined, finished: boolean): BoardRow[] {
+  const [board, setBoard] = useState<BoardRow[]>([]);
+  useEffect(() => {
+    if (!optionId) return;
+    let on = true;
+    // The server scores a run a moment after it ends: ask again shortly after.
+    const read = () =>
+      void bestRuns(optionId).then(
+        (rows) => on && setBoard(rows),
+        () => {},
+      );
+    read();
+    const again = finished ? window.setTimeout(read, 4000) : 0;
+    return () => {
+      on = false;
+      window.clearTimeout(again);
+    };
+  }, [optionId, finished]);
+  return board;
 }

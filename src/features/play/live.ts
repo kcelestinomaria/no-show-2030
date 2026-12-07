@@ -2,9 +2,10 @@ import type { Infraction } from '../../model';
 import type { Decision } from './Drive';
 import type { GameState } from './engine';
 
-// What one device tells the others while a room plays. The Scania seat's device runs the game
-// and publishes snapshots; company seats send their answers back; the presenter only watches.
-// Plain JSON, so Luke's realtime channel (L19) can carry it unchanged.
+// What the driving screen shares with the room's other screens. It travels over Luke's live
+// channel (src/lib/live.ts) as `state` messages, which only the host may send: the host
+// drives. The truck itself moves in `truck` messages (4 a second); the other screens move
+// the traffic themselves between snapshots.
 
 /** Who answers for a company: a bot, a person at the driver's screen, or a person on their own device. */
 export type Who = 'bot' | 'here' | 'remote';
@@ -20,8 +21,10 @@ export interface LiveAsk {
 }
 
 export interface Snapshot {
-  code: string;
+  roomId: string;
   optionId: string;
+  /** The run the event log is written to. Null when nothing is saved. */
+  runId: string | null;
   /** Increases with every snapshot, so an old one can be ignored. */
   seq: number;
   state: GameState;
@@ -46,7 +49,8 @@ export interface RemoteAnswer {
 
 /** How the driving screen talks to the room. */
 export interface LiveLink {
-  code: string;
-  publish(snap: Snapshot): void;
+  /** For the 📺 button: the code the big screen opens with. */
+  presentCode: string;
+  publish(snap: Omit<Snapshot, 'roomId' | 'runId' | 'seq'>): void;
   onAnswer(cb: (a: RemoteAnswer) => void): () => void;
 }

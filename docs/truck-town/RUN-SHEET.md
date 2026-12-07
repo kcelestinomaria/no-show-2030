@@ -9,7 +9,7 @@ For whoever runs a session of **Who shows up?**: the team, or a guest facilitato
 | **👥 One screen** | A room with one laptop and a projector | Printed role cards, one keyboard                         |
 | **🌐 Rooms**      | Everyone has a phone or laptop         | One device per seat, plus a projector for the big screen |
 
-**Rooms today:** until Luke's backend lands (L18, L19), rooms only work between windows of **one browser on one computer**. To demo rooms now, open several windows side by side. The screens will not change when the backend arrives.
+**Rooms need the backend.** With Supabase set up (`.env.local`, see the main README), rooms work across devices: players sign in with a username, and every answer goes into the event log that the server scores. Without it, rooms still work between windows of **one browser on one computer**, which is enough for a demo. Room codes have six characters (`ABC234`).
 
 ## 2. Before the session (10 minutes)
 
@@ -24,8 +24,8 @@ For whoever runs a session of **Who shows up?**: the team, or a guest facilitato
   | Circular Vehicle Lifecycle | 8     | 18         | 7:30  |
 
 - [ ] **One screen:** press 🖨 Role cards and print them. One card per company, one for the Scania driver, one 💡 Illuminator card.
-- [ ] **Rooms:** press 🌐 Rooms, type a nickname, ＋ New room, pick the town. Put the **room code** on the projector. Open the 📺 big screen (`/play/#present=CODE`) on the projector.
-- [ ] Decide who drives. Scania's seat must be taken before the host can start.
+- [ ] **Rooms:** press 🌐 Rooms, pick a username, ＋ New room, pick the town. Put the **room code** on the projector. Open the 📺 big screen (`/play/#present=CODE`) on the projector.
+- [ ] **The host drives.** Whoever opens the room sits in Scania's seat, so open it on the laptop with the keyboard. Players take the company seats; empty seats are 🤖 bots.
 
 ## 3. Running it (about 30 minutes)
 
@@ -39,7 +39,7 @@ For whoever runs a session of **Who shows up?**: the team, or a guest facilitato
 | ~0:12  | Round ends: all stops made, or time is up.                                                                                                                                    |                                                                                                    |
 | 0:13   | **Scorecard.** Read the top line out loud first (profit against planet), then the number.                                                                                     | "Who carried the cost of each no-show?"                                                            |
 | 0:18   | Discussion with the question on screen: _Whose future has to show up for Scania's to happen?_                                                                                 |                                                                                                    |
-| 0:28   | **⬇ Download (CSV)** before closing anything.                                                                                                                                 |                                                                                                    |
+| 0:28   | **⬇ Download (CSV)** before closing anything. In a playtest, open **📋 Playtest sheet** too (section 5).                                                                      |                                                                                                    |
 
 **Keys for the driver:** arrows or WASD drive · Space honks (cars ahead pull aside) · P pauses · Y / N / C answer for a company at the keyboard.
 
@@ -47,7 +47,7 @@ For whoever runs a session of **Who shows up?**: the team, or a guest facilitato
 
 - The clock feels too tight → pause and carry on. Note it on the playtest sheet (section 5).
 - A company's device dropped out → the driver presses **Answer here instead** and asks them out loud.
-- The page was reloaded mid-round → the round starts again. (The backend will fix this; L19.)
+- The page was reloaded mid-round → the round starts again on the driver's screen. A company's screen picks the game up again by itself.
 
 ## 4. Demo script (5 minutes, for the presentation)
 
@@ -63,7 +63,9 @@ For whoever runs a session of **Who shows up?**: the team, or a guest facilitato
 
 **Goal:** a first-time room completes about **75%** of deliveries before the clock runs out.
 
-For each playtest, fill in one row:
+**The game fills in the numbers.** At the end of each round, open **📋 Playtest sheet** on the results screen: stops made, time left, fines, the slowest stop and the longest answer are already there. Type what felt wrong, then press **⧉ Copy the row** and paste it into the table below. **⬇ Every playtest in this browser (CSV)** gives all of them as a spreadsheet.
+
+For each playtest, one row:
 
 | #   | Date | Town | Players | Bots | Stops made / total | %   | Time left | Fines | Who got stuck where | What felt wrong |
 | --- | ---- | ---- | ------- | ---- | ------------------ | --- | --------- | ----- | ------------------- | --------------- |
@@ -72,6 +74,16 @@ For each playtest, fill in one row:
 | 3   |      |      |         |      |                    |     |           |       |                     |                 |
 
 Watch for: players who don't know where to go, offers made without looking at the face, companies running out the shot clock, cars that block the truck too long.
+
+### Before the playtests: the simulated drive
+
+`npm run playtest:sim` plays every town with a scripted driver on the real engine (same physics, traffic and clock) and prints how many stops it makes. **It is not a playtest:** the script never takes a wrong turn and never hesitates over an offer, so people will be slower. It only checks that the clock is not plainly wrong before people spend time on it.
+
+What it said on 7 December 2026 (clock: 25 seconds per delivery, 20-second shot clock):
+
+- **Driving is not the squeeze.** A first-time driver (80% speed, 2.5 s looking around at each stop) finishes every town with 40 to 50% of the clock left, if companies answer within about 35 seconds.
+- **Talking is.** The clock stops only for the first 20 seconds of each answer. A first-time room drops to about **75% at 45 seconds per answer**, and about 55% at 60 seconds.
+- **So:** if people finish everything with lots of time left, they are answering fast; lower `clock.perDelivery`. If they fall short, look at the "longest answer" on the playtest sheet before you add clock: long talks are the likely cause.
 
 ## 6. Tuning: what to change
 

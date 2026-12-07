@@ -1,10 +1,14 @@
 import { readSetting, writeSetting } from '../../../lib/storage';
-import type { Player } from './service';
 
 // Who this screen is: a random id and a nickname, nothing else (plan, L17 and L23).
 // The id is kept per tab (sessionStorage): a reload finds the same seat again, and two windows
 // of one browser are two players. The nickname is remembered across tabs (localStorage).
 // Luke's auth (L17) replaces the id with a signed-in guest id.
+
+export interface Player {
+  id: string;
+  name: string;
+}
 
 const ID_KEY = 'truck-town:player-id';
 const NAME_KEY = 'truck-town:player-name';

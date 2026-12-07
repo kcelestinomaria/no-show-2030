@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import type { RoomView } from '../../lib/rooms';
+import { getSupabase } from '../../lib/supabase';
 import { DEFAULTS, fairShare, objectiveFor } from '../../model';
 import { building } from './engine';
-import type { RemoteAnswer, Snapshot } from './live';
+import type { RemoteAnswer } from './live';
+import { sendAnswer, useLiveGame, useLogOwnAnswers } from './liveGame';
 import { LiveTown, resultOf } from './LiveTown';
 import { optionById } from './Lobby';
 import { SECRET_AIM } from './Room';
-import { rooms } from './rooms/local';
-import type { Room } from './rooms/service';
+import { useLiveRoom, type Me } from './rooms/backend';
 import { Scorecard } from './Scorecard';
 import { sfx } from './sfx';
 import { buildTown } from './town';
@@ -14,35 +16,34 @@ import styles from './Play.module.css';
 import ui from './Rooms.module.css';
 
 // A company's own screen in a room. It follows the truck, shows the seat's card, and when
-// Scania makes this company an offer, it answers here: show up, counter, or no-show.
+// Scania makes this company an offer, it answers here: show up, counter, or no-show. Its
+// answers go to the driver over the live channel, and into the event log from here (the
+// database only lets a player log for their own seat).
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 export function CompanyView({
   room,
+  me,
   actorId,
   onLeave,
 }: {
-  room: Room;
+  room: RoomView;
+  me: Me;
   actorId: string;
   onLeave: () => void;
 }) {
-  const option = optionById(room.optionId)!;
+  const option = optionById(room.town)!;
   const town = useMemo(() => buildTown(option), [option]);
-  const [snap, setSnap] = useState<Snapshot | null>(null);
-  const last = useRef(0);
-  const me = building(town, actorId);
+  const live = useLiveRoom({
+    roomId: room.id,
+    hostId: room.hostId,
+    me: { id: me.id, nickname: me.nickname, seat: actorId },
+  });
+  const { snap, truck } = useLiveGame(live);
+  useLogOwnAnswers(getSupabase(), snap, actorId);
+  const company = building(town, actorId);
   const asks = town.missions.filter((m) => m.decider === actorId).length;
-
-  useEffect(
-    () =>
-      rooms().watchGame(room.code, (s) => {
-        if (s.seq < last.current) return;
-        last.current = s.seq;
-        setSnap(s);
-      }),
-    [room.code],
-  );
 
   const ask = snap?.ask;
   const mine = ask && ask.decider === actorId && ask.phase === 'waiting' ? ask : null;
@@ -71,10 +72,10 @@ export function CompanyView({
     <main className={ui.company}>
       <header className={ui.companyHead}>
         <span className={ui.seatEmoji} aria-hidden="true">
-          {me.emoji}
+          {company.emoji}
         </span>
         <div>
-          <h1 className={ui.companyName}>{me.name}</h1>
+          <h1 className={ui.companyName}>{company.name}</h1>
           <p className={ui.companyMeta}>
             Room {room.code} · Scania will ask you {asks} {asks === 1 ? 'time' : 'times'}
           </p>
@@ -88,6 +89,7 @@ export function CompanyView({
         <LiveTown
           town={town}
           state={snap.state}
+          truck={truck}
           view="follow"
           label="The truck, live, as Scania drives it."
         />
@@ -95,10 +97,10 @@ export function CompanyView({
         <p className={styles.extra}>Waiting for Scania to start driving…</p>
       )}
 
-      {mine && mission && (
+      {mine && mission && live && (
         <Answer
           key={mission.id}
-          companyName={me.name}
+          companyName={company.name}
           label={mission.label}
           from={building(town, mission.from)}
           to={building(town, mission.to)}
@@ -108,7 +110,7 @@ export function CompanyView({
               ? `${building(town, mission.replaces.from).name} ${mission.replaces.label} ${building(town, mission.replaces.to).name}`
               : undefined
           }
-          onAnswer={(a) => rooms().answer(room.code, { ...a, rel: mission.id })}
+          onAnswer={(a) => sendAnswer(live, actorId, { ...a, rel: mission.id })}
         />
       )}
       {ask && !mine && ask.decider !== 'scania' && (
