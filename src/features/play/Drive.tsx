@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { botAnswer, DEFAULTS, trustAfter, type DecisionRecord, type Infraction } from '../../model';
+import type { DecisionRecord, Infraction } from '../../model';
 import { REDUCED_MOTION, useMediaQuery } from '../../lib/useMediaQuery';
 import { confetti, drawFrame, makeScenery, type Camera, type Particle } from './draw';
 import {
@@ -7,18 +7,28 @@ import {
   decide,
   fade,
   newGame,
+  pause,
+  shotLeft,
   step,
+  timeLeft,
   type GameEvent,
   type GameState,
   type Input,
   type Mode,
   type Outcome,
 } from './engine';
+import type { LiveAsk, LiveLink, RemoteAnswer, Who } from './live';
+import { AskPanel, type Ask, type Deal } from './Negotiation';
 import { createPolice, RULES, type PatrolPhase } from './police';
-import { formatClock, onRoad, roundClockSeconds } from './rules';
+import { formatClock, roundClockSeconds } from './rules';
 import { sfx } from './sfx';
 import type { Mission, Town } from './town';
 import styles from './Play.module.css';
+
+// The driving screen: the canvas, the HUD, and the negotiation at each drop-off. The rules
+// are in engine.ts; this file turns keys and taps into input, and events into sound and sparkle.
+
+export { AskPanel } from './Negotiation';
 
 /** One answer from the room, as recorded for the feedback session. */
 export interface Decision {
@@ -48,7 +58,7 @@ export interface DriveResult {
   log: Decision[];
   /** Driving conduct, from the police rules (room mode). */
   infractions: Infraction[];
-  /** The round clock (room mode). `usedS` counts driving only: a company deciding pauses it. */
+  /** The round clock (room mode). A company deciding pauses it, for the shot clock only. */
   clock?: { allowedS: number; usedS: number };
   /** Empty seats were played by bots. */
   bots: boolean;
@@ -59,6 +69,10 @@ interface DriveProps {
   mode?: Mode;
   /** Room mode: bots answer for the companies. */
   bots?: boolean;
+  /** Room mode: who answers for each company. Overrides `bots`. */
+  seat?: (actorId: string) => Who;
+  /** Room mode: share the game with the room's other screens. */
+  link?: LiveLink;
   onHome: () => void;
   onDone: (result: DriveResult) => void;
 }
@@ -72,24 +86,13 @@ interface Hud {
   outcomes: GameState['outcomes'];
   /** Room mode: whole seconds left on the round clock. */
   left: number;
+  /** Whole seconds left on the shot clock while a company decides. */
+  shot: number;
   fines: number;
   offRoad: boolean;
   patrol: PatrolPhase;
+  paused: boolean;
 }
-
-/** What was agreed in the negotiation, carried to the log. */
-interface Deal {
-  share?: number;
-  seconds?: number;
-  bot?: boolean;
-}
-
-type Ask =
-  | { phase: 'offer'; mission: Mission; t0: number }
-  | { phase: 'choose'; mission: Mission; t0: number; share?: number }
-  | { phase: 'counter'; mission: Mission; t0: number; offered: number; counter: number }
-  | { phase: 'why'; mission: Mission; outcome: Outcome; deal: Deal }
-  | { phase: 'fade'; mission: Mission; outcome: Outcome; why: string; deal: Deal };
 
 const KEYS: Record<string, [number, number]> = {
   ArrowUp: [0, -1],
@@ -102,21 +105,51 @@ const KEYS: Record<string, [number, number]> = {
   d: [1, 0],
 };
 
-function honk(game: GameState, particles: Particle[]) {
-  sfx.honk();
-  const t = game.truck;
-  particles.push({ x: t.x, y: t.y - 60, vx: 0, vy: -90, life: 1, color: '', text: '📯' });
-}
-
 /** Typing in the panel must not drive the truck or honk. */
 function isTyping(e: KeyboardEvent): boolean {
   return e.target instanceof HTMLElement && !!e.target.closest('input, textarea, button');
 }
 
-export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: DriveProps) {
+/** A logged answer, as the model's run log would hold it. */
+function toRecord(d: Decision): DecisionRecord {
+  return {
+    rel: d.rel,
+    decider: d.decider,
+    showedUp: d.outcome === 'showed-up',
+    share: d.share,
+    seconds: d.seconds,
+    faded: d.faded !== undefined,
+  };
+}
+
+/** The negotiation as other screens see it. */
+function liveAsk(ask: Ask | null): LiveAsk | null {
+  if (!ask) return null;
+  const base = { rel: ask.mission.id, decider: ask.mission.decider };
+  if (ask.phase === 'offer') return { ...base, phase: 'offer' };
+  if (ask.phase === 'remote') return { ...base, phase: 'waiting', share: ask.share };
+  if (ask.phase === 'counter')
+    return { ...base, phase: 'deciding', share: ask.offered, counter: ask.counter };
+  if (ask.phase === 'choose' || ask.phase === 'propose')
+    return { ...base, phase: 'deciding', share: ask.share };
+  return { ...base, phase: 'deciding', share: ask.deal.share };
+}
+
+const PUBLISH_EVERY_MS = 150;
+
+export function Drive({
+  town,
+  mode = 'play',
+  bots = false,
+  seat,
+  link,
+  onHome,
+  onDone,
+}: DriveProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const reduceMotion = useMediaQuery(REDUCED_MOTION);
   const scenery = useMemo(() => makeScenery(town), [town]);
+  const game = useRef<GameState>(newGame(town, mode));
   const [hud, setHud] = useState<Hud>({
     mission: 0,
     carrying: false,
@@ -124,14 +157,22 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
     stars: 0,
     moved: false,
     outcomes: {},
-    left: roundClockSeconds(town.missions.length),
+    left: mode === 'room' ? roundClockSeconds(town.missions.length) : 0,
+    shot: 0,
     fines: 0,
     offRoad: false,
     patrol: 'away',
+    paused: false,
   });
   const [toast, setToast] = useState<{ mission: Mission; outcome: Outcome } | null>(null);
-  const [ask, setAsk] = useState<Ask | null>(null);
+  const [ask, setAskState] = useState<Ask | null>(null);
+  const askRef = useRef<Ask | null>(null);
+  const setAsk = useCallback((a: Ask | null) => {
+    askRef.current = a;
+    setAskState(a);
+  }, []);
   const [soundOn, setSoundOn] = useState(sfx.on);
+  const resumeRef = useRef<HTMLButtonElement>(null);
 
   // Music plays while driving, and stops when the round ends or the screen closes.
   useEffect(() => {
@@ -139,28 +180,54 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
     return () => sfx.music.stop();
   }, []);
 
-  const game = useRef<GameState>(newGame(town, mode));
   const keys = useRef(new Set<string>());
   const pointer = useRef<{ x: number; y: number } | null>(null);
   const particles = useRef<Particle[]>([]);
   /** Events from the room's answers, handled on the next frame. */
   const queued = useRef<GameEvent[]>([]);
   const log = useRef<Decision[]>([]);
-  // Room mode: conduct, the round clock, and whether the horn was pressed this frame.
+  // Room mode: conduct, and whether the horn was pressed since the last frame.
   const police = useRef(createPolice());
   const honked = useRef(false);
-  const allowedS = useMemo(() => roundClockSeconds(town.missions.length), [town]);
-  const usedS = useRef(0);
   const finished = useRef(false);
+  const seq = useRef(0);
   const onDoneRef = useRef(onDone);
   useEffect(() => {
     onDoneRef.current = onDone;
   }, [onDone]);
 
+  const whoFor = useCallback(
+    (actorId: string): Who => seat?.(actorId) ?? (bots ? 'bot' : 'here'),
+    [seat, bots],
+  );
+
   const doHonk = useCallback(() => {
     honked.current = true;
-    honk(game.current, particles.current);
   }, []);
+
+  const setPaused = useCallback((on: boolean) => {
+    if (finished.current) return;
+    game.current = pause(game.current, on);
+    keys.current.clear();
+    pointer.current = null;
+    setHud((h) => (h.paused === on ? h : { ...h, paused: on }));
+  }, []);
+
+  const publish = useCallback(() => {
+    if (!link) return;
+    seq.current += 1;
+    link.publish({
+      code: link.code,
+      optionId: town.optionId,
+      seq: seq.current,
+      state: game.current,
+      log: log.current,
+      infractions: police.current.infractions(),
+      ask: liveAsk(askRef.current),
+      finished: finished.current,
+      bots,
+    });
+  }, [link, town, bots]);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -172,21 +239,29 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
       } else if (key === ' ' || key === 'h') {
         if (!e.repeat) doHonk();
         e.preventDefault();
+      } else if (key === 'p' && !e.repeat) {
+        setPaused(!game.current.paused);
       }
     };
     const up = (e: KeyboardEvent) => {
       keys.current.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key);
     };
     const clear = () => keys.current.clear();
+    // A room's clock must not run while nobody can see the screen.
+    const hidden = () => {
+      if (document.visibilityState === 'hidden' && mode === 'room') setPaused(true);
+    };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     window.addEventListener('blur', clear);
+    document.addEventListener('visibilitychange', hidden);
     return () => {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', clear);
+      document.removeEventListener('visibilitychange', hidden);
     };
-  }, [doHonk]);
+  }, [doHonk, setPaused, mode]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -214,6 +289,8 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
     let frame = 0;
     let doneTimer = 0;
     let toastTimer = 0;
+    let lastPublish = 0;
+    let dust = 0;
 
     const readInput = (): Input => {
       let dx = 0;
@@ -241,14 +318,28 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
     const float = (x: number, y: number, text: string, life = 0.9) =>
       particles.current.push({ x, y, vx: 0, vy: -110, life, color: '', text });
 
-    const result = (): DriveResult => ({
-      stars: game.current.starCount,
-      state: game.current,
-      log: log.current,
-      infractions: police.current.infractions(),
-      clock: mode === 'room' ? { allowedS, usedS: Math.min(allowedS, usedS.current) } : undefined,
-      bots,
-    });
+    const result = (): DriveResult => {
+      const { clock } = game.current;
+      return {
+        stars: game.current.starCount,
+        state: game.current,
+        log: log.current,
+        infractions: police.current.infractions(),
+        clock:
+          clock.allowedS === null
+            ? undefined
+            : { allowedS: clock.allowedS, usedS: Math.min(clock.allowedS, clock.usedS) },
+        bots,
+      };
+    };
+
+    const end = (delay: number) => {
+      finished.current = true;
+      sfx.music.stop();
+      sfx.done();
+      publish();
+      doneTimer = window.setTimeout(() => onDoneRef.current(result()), delay);
+    };
 
     const handle = (events: GameEvent[], state: GameState) => {
       for (const e of events) {
@@ -258,6 +349,12 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
         } else if (e.type === 'bump') {
           sfx.bump();
           float(e.x, e.y - 30, '💫', 0.8);
+        } else if (e.type === 'honk') {
+          sfx.honk();
+          float(e.x, e.y - 60, '📯', 1);
+          if (e.heard > 0) float(e.x + 40, e.y - 90, '🚗💨', 1.1);
+        } else if (e.type === 'shotClock') {
+          sfx.fine();
         } else if (e.type === 'pickup') {
           sfx.pickup();
           const b = building(town, e.mission.from);
@@ -265,7 +362,7 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
         } else if (e.type === 'ask') {
           sfx.pickup();
           // Scania decides its own investments without bargaining. Everyone else is offered a deal.
-          const t0 = performance.now();
+          const t0 = state.time;
           setAsk(
             e.mission.decider === 'scania'
               ? { phase: 'choose', mission: e.mission, t0 }
@@ -284,12 +381,12 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
           window.clearTimeout(toastTimer);
           toastTimer = window.setTimeout(() => setToast(null), 5000);
         } else if (e.type === 'done') {
-          finished.current = true;
-          sfx.music.stop();
-          sfx.done();
           const t = state.truck;
           particles.current.push(...confetti(t.x, t.y, reduceMotion ? 0 : 140));
-          doneTimer = window.setTimeout(() => onDoneRef.current(result()), 2200);
+          end(2200);
+        } else if (e.type === 'timeup') {
+          float(state.truck.x, state.truck.y - 90, '⏰', 1.6);
+          end(1400);
         }
       }
     };
@@ -298,32 +395,29 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const input = readInput();
+      const honk = honked.current;
+      honked.current = false;
       if (queued.current.length > 0) {
         const events = queued.current;
         queued.current = [];
         handle(events, game.current);
       }
-      const { state, events } = step(town, game.current, input, dt);
+      const paused = game.current.paused;
+      const { state, events } = step(town, game.current, { ...input, honk }, dt);
       game.current = state;
       handle(events, state);
 
-      // Room mode: the round clock runs while driving, and the police watch the driving.
-      let fines = 0;
-      let offRoad = false;
+      // Room mode: the police watch the driving.
       let patrolPhase: PatrolPhase = 'away';
-      if (mode === 'room' && !finished.current) {
-        if (!state.asking) usedS.current += dt;
-        const road = onRoad(town, state.truck.x, state.truck.y);
-        offRoad = !road;
+      if (mode === 'room' && !finished.current && !paused) {
         const tickResult = police.current.step({
           t: state.time,
           dt,
-          onRoad: road,
+          onRoad: !state.offRoad,
           speed: Math.hypot(state.truck.vx, state.truck.vy),
           collided: events.some((e) => e.type === 'bump'),
-          honked: honked.current,
+          honked: honk,
         });
-        honked.current = false;
         patrolPhase = tickResult.patrol.phase;
         for (const inf of tickResult.infractions) {
           // A collision already makes its own bump sound.
@@ -339,23 +433,34 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
           sfx.ticket();
           float(state.truck.x, state.truck.y - 90, '🎫', 1.4);
         }
-        fines = police.current.infractions().length;
-        if (usedS.current >= allowedS && !state.asking) {
-          // Time is up: the round ends with the deliveries made so far.
-          finished.current = true;
-          sfx.music.stop();
-          sfx.done();
-          doneTimer = window.setTimeout(() => onDoneRef.current(result()), 1200);
-        }
       }
 
-      particles.current = particles.current.filter((p) => {
-        p.life -= dt;
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        if (!p.text) p.vy += 700 * dt;
-        return p.life > 0;
-      });
+      // Dust behind the truck on the grass, so the slowdown has a reason you can see.
+      const speed = Math.hypot(state.truck.vx, state.truck.vy);
+      dust -= dt;
+      if (state.offRoad && speed > 60 && dust <= 0 && !reduceMotion) {
+        dust = 0.18;
+        const back = state.truck.angle + Math.PI;
+        particles.current.push({
+          x: state.truck.x + Math.cos(back) * 50,
+          y: state.truck.y + Math.sin(back) * 50,
+          vx: 0,
+          vy: -30,
+          life: 0.6,
+          color: '',
+          text: '💨',
+        });
+      }
+
+      if (!paused) {
+        particles.current = particles.current.filter((p) => {
+          p.life -= dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          if (!p.text) p.vy += 700 * dt;
+          return p.life > 0;
+        });
+      }
 
       // The camera follows the truck, looking a little ahead.
       const k = Math.min(1, dt * 4);
@@ -364,14 +469,23 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
 
       drawFrame(ctx, town, state, scenery, particles.current, cam, view);
 
+      if (link && now - lastPublish > PUBLISH_EVERY_MS) {
+        lastPublish = now;
+        publish();
+      }
+
+      const fines = police.current.infractions().length;
       setHud((h) => {
         const moved = h.moved || Math.hypot(input.dx, input.dy) > 0.1;
-        const left = Math.max(0, Math.ceil(allowedS - usedS.current));
+        const left = Math.ceil(timeLeft(state) ?? 0);
+        const shot = state.asking ? Math.ceil(shotLeft(state)) : 0;
         if (
           h.left === left &&
+          h.shot === shot &&
           h.fines === fines &&
-          h.offRoad === offRoad &&
+          h.offRoad === state.offRoad &&
           h.patrol === patrolPhase &&
+          h.paused === state.paused &&
           h.mission === state.mission &&
           h.carrying === state.carrying &&
           h.asking === state.asking &&
@@ -389,9 +503,11 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
           moved,
           outcomes: state.outcomes,
           left,
+          shot,
           fines,
-          offRoad,
+          offRoad: state.offRoad,
           patrol: patrolPhase,
+          paused: state.paused,
         };
       });
       frame = raf(tick);
@@ -404,54 +520,79 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
       window.clearTimeout(toastTimer);
       window.removeEventListener('resize', resize);
     };
-  }, [town, scenery, reduceMotion, mode, allowedS, bots]);
+  }, [town, scenery, reduceMotion, mode, bots, link, publish, setAsk]);
 
   /** Applies the room's answer once the reason (and any fading) is in. */
-  const commit = (
-    mission: Mission,
-    outcome: Outcome,
-    why: string,
-    letFade: boolean,
-    deal: Deal = {},
-  ) => {
-    const decided = decide(town, game.current, outcome);
-    let state = decided.state;
-    if (letFade && mission.replaces) state = fade(state, mission.replaces.id);
-    game.current = state;
-    queued.current.push(...decided.events);
-    const name = (id: string) => building(town, id).name;
-    log.current = [
-      ...log.current,
-      {
-        n: log.current.length + 1,
-        rel: mission.id,
-        share: deal.share,
-        seconds: deal.seconds,
-        bot: deal.bot,
-        decider: name(mission.decider),
-        from: name(mission.from),
-        label: mission.label,
-        to: name(mission.to),
-        kind: mission.status,
-        outcome,
-        why: why.trim(),
-        faded:
-          letFade && mission.replaces
-            ? `${name(mission.replaces.from)} ${mission.replaces.label} ${name(mission.replaces.to)}`
-            : undefined,
-      },
-    ];
-    setAsk(null);
-  };
+  const commit = useCallback(
+    (mission: Mission, outcome: Outcome, why: string, letFade: boolean, deal: Deal = {}) => {
+      const decided = decide(town, game.current, outcome);
+      let state = decided.state;
+      if (letFade && mission.replaces) state = fade(state, mission.replaces.id);
+      game.current = state;
+      queued.current.push(...decided.events);
+      const name = (id: string) => building(town, id).name;
+      log.current = [
+        ...log.current,
+        {
+          n: log.current.length + 1,
+          rel: mission.id,
+          share: deal.share,
+          seconds: deal.seconds,
+          bot: deal.bot,
+          decider: name(mission.decider),
+          from: name(mission.from),
+          label: mission.label,
+          to: name(mission.to),
+          kind: mission.status,
+          outcome,
+          why: why.trim(),
+          faded:
+            letFade && mission.replaces
+              ? `${name(mission.replaces.from)} ${mission.replaces.label} ${name(mission.replaces.to)}`
+              : undefined,
+        },
+      ];
+      setAsk(null);
+    },
+    [town, setAsk],
+  );
+
+  // A company answering on its own device.
+  useEffect(() => {
+    if (!link) return;
+    return link.onAnswer((a: RemoteAnswer) => {
+      const current = askRef.current;
+      if (current?.phase !== 'remote' || current.mission.id !== a.rel) return;
+      const { mission, t0, share } = current;
+      const deal: Deal = { share, seconds: Math.round((game.current.time - t0) * 10) / 10 };
+      if (a.kind === 'yes') commit(mission, 'showed-up', a.why, a.fade, deal);
+      else if (a.kind === 'no') commit(mission, 'no-show', a.why, false, deal);
+      else if (a.counter !== undefined) {
+        sfx.counter();
+        setAsk({
+          phase: 'counter',
+          mission,
+          t0,
+          offered: share,
+          counter: a.counter,
+          who: 'remote',
+          why: a.why,
+        });
+      }
+    });
+  }, [link, commit, setAsk]);
 
   // Music is quieter while a company decides, and faster in the last 30 seconds.
   const asking = ask !== null;
-  useEffect(() => sfx.music.duck(asking), [asking]);
+  useEffect(() => sfx.music.duck(asking || hud.paused), [asking, hud.paused]);
   const hurrying = mode === 'room' && hud.left <= 30 && hud.left > 0;
   useEffect(() => {
     sfx.music.hurry(hurrying);
     if (hurrying) sfx.lastCall();
   }, [hurrying]);
+  useEffect(() => {
+    if (hud.paused) resumeRef.current?.focus();
+  }, [hud.paused]);
   const chased = hud.patrol === 'chasing';
   useEffect(() => {
     if (chased) sfx.siren();
@@ -480,6 +621,7 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
         role="img"
         aria-label="Truck Town. Drive the truck with the arrow keys, or hold your finger where you want to go."
         onPointerDown={(e) => {
+          if (game.current.paused) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           setPointer(e);
         }}
@@ -513,6 +655,28 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
           >
             {soundOn ? '🔊' : '🔇'}
           </button>
+          <button
+            type="button"
+            className={styles.round}
+            aria-label={hud.paused ? 'Resume' : 'Pause'}
+            aria-pressed={hud.paused}
+            title="Pause (P)"
+            onClick={() => setPaused(!game.current.paused)}
+          >
+            {hud.paused ? '▶' : '⏸'}
+          </button>
+          {room && link && (
+            <a
+              className={styles.round}
+              href={`/play/#present=${link.code}`}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Open the big screen for the room"
+              title="Open the big screen for the room"
+            >
+              📺
+            </a>
+          )}
         </div>
 
         <div className={styles.mission} aria-live="polite">
@@ -547,7 +711,7 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
               </span>
             </>
           ) : (
-            <span>🎉 All done!</span>
+            <span>{room && hud.left <= 0 ? '⏰ Time is up!' : '🎉 All done!'}</span>
           )}
           <span className={styles.dots} aria-label={`${hud.mission} of ${total} boxes delivered`}>
             {town.missions.map((m, i) => (
@@ -564,7 +728,7 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
             <div
               className={hud.left <= 30 ? styles.clockLow : styles.clock}
               aria-label={`${formatClock(hud.left)} left on the round clock`}
-              title="Round clock. It stops while a company decides."
+              title="Round clock. It waits up to 20 seconds while a company decides."
             >
               ⏱ {formatClock(hud.left)}
             </div>
@@ -586,9 +750,9 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
           🚓 Pull over! Stop the truck for {RULES.stopFor} seconds.
         </div>
       )}
-      {room && hud.patrol !== 'chasing' && hud.offRoad && !ask && (
+      {hud.patrol !== 'chasing' && hud.offRoad && !ask && hud.moved && (
         <div className={styles.grassHint} aria-live="polite">
-          🌱 Back on the road!
+          🌱 Grass is slow. Back on the road!
         </div>
       )}
 
@@ -620,9 +784,39 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
           ask={ask}
           setAsk={setAsk}
           commit={commit}
-          bots={bots}
+          who={whoFor(ask.mission.decider)}
           history={() => log.current.map(toRecord)}
+          now={() => game.current.time}
+          shotLeft={room ? hud.shot : undefined}
         />
+      )}
+
+      {hud.paused && (
+        <div className={styles.pauseBackdrop}>
+          <section className={styles.ask} role="dialog" aria-modal="true" aria-labelledby="paused">
+            <span className={styles.askEmoji} aria-hidden="true">
+              ⏸
+            </span>
+            <h2 id="paused" className={styles.askTitle}>
+              Paused
+            </h2>
+            {room && (
+              <p className={styles.askHint}>
+                The clock has stopped. 💡 Illuminator, this is your moment.
+              </p>
+            )}
+            <div className={styles.askButtons}>
+              <button
+                ref={resumeRef}
+                type="button"
+                className={styles.yes}
+                onClick={() => setPaused(false)}
+              >
+                ▶ Go on <kbd>P</kbd>
+              </button>
+            </div>
+          </section>
+        </div>
       )}
 
       {!hud.moved && (
@@ -635,344 +829,6 @@ export function Drive({ town, mode = 'play', bots = false, onHome, onDone }: Dri
       <button type="button" className={styles.horn} onClick={doHonk} aria-label="Honk">
         📯
       </button>
-    </div>
-  );
-}
-
-/** A logged answer, as the model's run log would hold it. */
-function toRecord(d: Decision): DecisionRecord {
-  return {
-    rel: d.rel,
-    decider: d.decider,
-    showedUp: d.outcome === 'showed-up',
-    share: d.share,
-    seconds: d.seconds,
-    faded: d.faded !== undefined,
-  };
-}
-
-interface AskPanelProps {
-  town: Town;
-  ask: Ask;
-  setAsk: (a: Ask) => void;
-  commit: (mission: Mission, outcome: Outcome, why: string, letFade: boolean, deal?: Deal) => void;
-  bots: boolean;
-  history: () => DecisionRecord[];
-}
-
-const pct = (x: number) => `${Math.round(x * 100)}%`;
-const seconds = (t0: number) => Math.round(((performance.now() - t0) / 1000) * 10) / 10;
-
-/** Counts down the shot clock for a negotiation. Late is shown, not punished by the panel. */
-function ShotClock({ t0 }: { t0: number }) {
-  const [now, setNow] = useState(() => performance.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(performance.now()), 250);
-    return () => window.clearInterval(id);
-  }, []);
-  const left = Math.ceil(DEFAULTS.shotClockS - (now - t0) / 1000);
-  return (
-    <p
-      className={left > 0 ? styles.shot : styles.shotLate}
-      title="Quick answers build trust. Slow ones lose a little."
-    >
-      {left > 0 ? `⏱ ${left}s` : '⏱ Slow answers lose trust'}
-    </p>
-  );
-}
-
-/** The negotiation, then the room decides: show up or not, why, and whether the old way may fade. */
-export function AskPanel({ town, ask, setAsk, commit, bots, history }: AskPanelProps) {
-  const [why, setWhy] = useState('');
-  const [offer, setOffer] = useState(50);
-  const first = useRef<HTMLButtonElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const { mission } = ask;
-  const b = (id: string) => building(town, id);
-  const decider = b(mission.decider);
-
-  useEffect(() => {
-    if (ask.phase === 'why') input.current?.focus();
-    else first.current?.focus();
-  }, [ask.phase]);
-
-  // Y and N answer the first question, for a facilitator at the keyboard.
-  useEffect(() => {
-    if (ask.phase !== 'choose') return;
-    const { t0, share } = ask;
-    const key = (e: KeyboardEvent) => {
-      const k = e.key.toLowerCase();
-      const deal = { share, seconds: seconds(t0) };
-      if (k === 'y') setAsk({ phase: 'why', mission, outcome: 'showed-up', deal });
-      if (k === 'n') setAsk({ phase: 'why', mission, outcome: 'no-show', deal });
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [ask, mission, setAsk]);
-
-  const afterWhy = (outcome: Outcome, text: string, deal: Deal) => {
-    if (outcome === 'showed-up' && mission.replaces && !deal.bot) {
-      setAsk({ phase: 'fade', mission, outcome, why: text, deal });
-    } else {
-      commit(mission, outcome, text, false, deal);
-    }
-  };
-
-  /** Scania has made its offer. A bot answers at once; a person answers out loud. */
-  const makeOffer = (t0: number) => {
-    const share = offer / 100;
-    sfx.offer();
-    if (!bots) {
-      setAsk({ phase: 'choose', mission, t0, share });
-      return;
-    }
-    const answer = botAnswer({ rel: mission.id, share }, trustAfter(history()));
-    const deal: Deal = { share, seconds: seconds(t0), bot: true };
-    if (answer.showUp) commit(mission, 'showed-up', '', false, deal);
-    else if (answer.counter !== undefined) {
-      sfx.counter();
-      setAsk({ phase: 'counter', mission, t0, offered: share, counter: answer.counter });
-    } else commit(mission, 'no-show', 'Too greedy', false, deal);
-  };
-
-  return (
-    <div className={styles.askBackdrop}>
-      <section className={styles.ask} role="dialog" aria-modal="true" aria-labelledby="ask-title">
-        {ask.phase === 'offer' && (
-          <>
-            <span className={styles.askEmoji} aria-hidden="true">
-              🤝
-            </span>
-            <h2 id="ask-title" className={styles.askTitle}>
-              What does Scania offer {decider.name}?
-            </h2>
-            <p className={styles.askLink}>
-              <span>
-                {b(mission.from).emoji} {b(mission.from).name}
-              </span>
-              <strong>{mission.label}</strong>
-              <span>
-                {b(mission.to).emoji} {b(mission.to).name}
-              </span>
-            </p>
-            <label className={styles.offer} htmlFor="offer">
-              <span>
-                Scania keeps <strong>{offer}%</strong> of the gain
-              </span>
-              <input
-                id="offer"
-                type="range"
-                min={10}
-                max={90}
-                step={5}
-                value={offer}
-                onChange={(e) => setOffer(Number(e.target.value))}
-                aria-valuetext={`Scania keeps ${offer} percent, ${decider.name} gets ${100 - offer}`}
-              />
-              <span className={styles.offerSplit}>
-                {decider.emoji} {decider.name} gets {100 - offer}%
-              </span>
-            </label>
-            <ShotClock t0={ask.t0} />
-            <div className={styles.askButtons}>
-              <button
-                ref={first}
-                type="button"
-                className={styles.yes}
-                onClick={() => makeOffer(ask.t0)}
-              >
-                Make the offer
-              </button>
-            </div>
-          </>
-        )}
-
-        {ask.phase === 'counter' && (
-          <>
-            <span className={styles.askEmoji} aria-hidden="true">
-              🤖
-            </span>
-            <h2 id="ask-title" className={styles.askTitle}>
-              {decider.name} says: too much.
-            </h2>
-            <p className={styles.askLink}>
-              <span>
-                They counter: Scania keeps <strong>{pct(ask.counter)}</strong>
-              </span>
-            </p>
-            <div className={styles.askButtons}>
-              <button
-                ref={first}
-                type="button"
-                className={styles.yes}
-                onClick={() =>
-                  commit(mission, 'showed-up', '', false, {
-                    share: ask.counter,
-                    seconds: seconds(ask.t0),
-                    bot: true,
-                  })
-                }
-              >
-                🤝 Take it
-              </button>
-              <button
-                type="button"
-                className={styles.skip}
-                onClick={() =>
-                  commit(mission, 'no-show', 'Walked away from the counter', false, {
-                    share: ask.offered,
-                    seconds: seconds(ask.t0),
-                    bot: true,
-                  })
-                }
-              >
-                Walk away
-              </button>
-            </div>
-          </>
-        )}
-
-        {ask.phase === 'choose' && (
-          <>
-            <span className={styles.askEmoji} aria-hidden="true">
-              {decider.emoji}
-            </span>
-            <h2 id="ask-title" className={styles.askTitle}>
-              {decider.name}, will you show up?
-            </h2>
-            <p className={styles.askLink}>
-              <span>
-                {b(mission.from).emoji} {b(mission.from).name}
-              </span>
-              <strong>{mission.label}</strong>
-              <span>
-                {b(mission.to).emoji} {b(mission.to).name}
-              </span>
-            </p>
-            {ask.share !== undefined && (
-              <p className={styles.askNote}>Scania asks to keep {pct(ask.share)} of the gain.</p>
-            )}
-            {mission.replaces && (
-              <p className={styles.askNote}>
-                ↻ This changes today’s “{b(mission.replaces.from).name} {mission.replaces.label}{' '}
-                {b(mission.replaces.to).name}”
-              </p>
-            )}
-            <ShotClock t0={ask.t0} />
-            <div className={styles.askButtons}>
-              <button
-                ref={first}
-                type="button"
-                className={styles.yes}
-                onClick={() =>
-                  setAsk({
-                    phase: 'why',
-                    mission,
-                    outcome: 'showed-up',
-                    deal: { share: ask.share, seconds: seconds(ask.t0) },
-                  })
-                }
-              >
-                ✅ Show up <kbd>Y</kbd>
-              </button>
-              <button
-                type="button"
-                className={styles.no}
-                onClick={() =>
-                  setAsk({
-                    phase: 'why',
-                    mission,
-                    outcome: 'no-show',
-                    deal: { share: ask.share, seconds: seconds(ask.t0) },
-                  })
-                }
-              >
-                🚫 No-show <kbd>N</kbd>
-              </button>
-            </div>
-            <p className={styles.askHint}>Ask whoever holds the {decider.name} card.</p>
-          </>
-        )}
-
-        {ask.phase === 'why' && (
-          <form
-            className={styles.askForm}
-            onSubmit={(e) => {
-              e.preventDefault();
-              afterWhy(ask.outcome, why, ask.deal);
-            }}
-          >
-            <span className={styles.askEmoji} aria-hidden="true">
-              {ask.outcome === 'showed-up' ? '✅' : '🚫'}
-            </span>
-            <h2 id="ask-title" className={styles.askTitle}>
-              {decider.name}: why?
-            </h2>
-            <label className={styles.askHint} htmlFor="ask-why">
-              One sentence, in their words. You can skip.
-            </label>
-            <input
-              id="ask-why"
-              ref={input}
-              className={styles.askInput}
-              value={why}
-              onChange={(e) => setWhy(e.target.value)}
-              autoComplete="off"
-              maxLength={200}
-            />
-            <div className={styles.askButtons}>
-              <button type="submit" className={styles.yes}>
-                Save
-              </button>
-              <button
-                type="button"
-                className={styles.skip}
-                onClick={() => afterWhy(ask.outcome, '', ask.deal)}
-              >
-                Skip
-              </button>
-            </div>
-          </form>
-        )}
-
-        {ask.phase === 'fade' && mission.replaces && (
-          <>
-            <span className={styles.askEmoji} aria-hidden="true">
-              🍂
-            </span>
-            <h2 id="ask-title" className={styles.askTitle}>
-              {b(mission.replaces.from).emoji} {b(mission.replaces.from).name}, will you let the old
-              way go?
-            </h2>
-            <p className={styles.askLink}>
-              <span>
-                {b(mission.replaces.from).emoji} {b(mission.replaces.from).name}
-              </span>
-              <strong>{mission.replaces.label}</strong>
-              <span>
-                {b(mission.replaces.to).emoji} {b(mission.replaces.to).name}
-              </span>
-            </p>
-            <div className={styles.askButtons}>
-              <button
-                ref={first}
-                type="button"
-                className={styles.fade}
-                onClick={() => commit(mission, ask.outcome, ask.why, true, ask.deal)}
-              >
-                🍂 Let it fade
-              </button>
-              <button
-                type="button"
-                className={styles.skip}
-                onClick={() => commit(mission, ask.outcome, ask.why, false, ask.deal)}
-              >
-                🔒 Keep it
-              </button>
-            </div>
-          </>
-        )}
-      </section>
     </div>
   );
 }

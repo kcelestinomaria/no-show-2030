@@ -6,10 +6,11 @@ Each strategy is a town. The buildings are the companies on the map, and the roa
 
 ## Two ways to play
 
-| Mode                 | For                      | What happens                                                                                                                                    |
-| -------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| **▶ Play**           | Anyone, even small kids  | Drive, grab each box, drop it off. Every delivery builds a road. At the end you see the real system map you built.                              |
-| **👥 Who shows up?** | A room, as our provotype | The audience hold company cards. At each drop-off the truck stops and that company decides: show up or no-show. A no-show leaves a broken road. |
+| Mode                 | For                      | What happens                                                                                                                                           |
+| -------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **▶ Play**           | Anyone, even small kids  | Drive, grab each box, drop it off. Every delivery builds a road. At the end you see the real system map you built.                                     |
+| **👥 Who shows up?** | A room, as our provotype | The audience hold company cards. At each drop-off the truck stops and that company decides: show up or no-show. A no-show leaves a broken road.        |
+| **🌐 Rooms**         | A room, each on a screen | A host makes a room and people join with a 4-letter code and take a seat. Scania drives; each company answers on its own screen. Empty seats are bots. |
 
 ## How to play
 
@@ -17,7 +18,7 @@ Each strategy is a town. The buildings are the companies on the map, and the roa
 2. **Grab the box** at the glowing building.
 3. **Drop it off** by following the yellow arrow.
 
-Collect ⭐ on the way. Press **Space** or the 📯 button to honk.
+Collect ⭐ on the way. Stay on the road: the grass is slow. Press **Space** or the 📯 button to honk, and the cars ahead pull aside. **P** or ⏸ pauses.
 
 **Music and sounds** are made in the browser (no audio files). A happy tune plays while you drive, quieter while a company decides, and faster in the last 30 seconds of a round. The 🔊 button turns all of it off, and remembers. A room that reaches 60% of the best its town allows gets a fanfare and falling confetti.
 
@@ -29,13 +30,23 @@ Collect ⭐ on the way. Press **Space** or the 📯 button to honk.
    - **✅ Show up** (press `Y`) or **🚫 No-show** (press `N`)
    - Type their reason in one sentence, or skip.
    - If the new relationship replaces an old one, ask whether they **🍂 let the old way fade** or **🔒 keep it**.
-   - **Scania makes an offer first** (a slider: how much of the gain Scania keeps). Fair offers build trust and greedy ones cost it. Tick **🤖 Bots answer for the companies** to let bots answer; a bot counters a greedy offer and you can take it or walk away.
-   - A **⏱ round clock** runs while you drive (3:45 to 7:30, by town size) and stops while a company decides. Quick answers (about 20 seconds) build trust.
+   - **Scania makes an offer first** (a slider: how much of the gain Scania keeps; ⚖️ marks a fair split, and a face shows how the offer will land). Fair offers build trust and greedy ones cost it. The company can also **🔁 counter** (`C`). Tick **🤖 Bots answer for the companies** to let bots answer; a bot counters a greedy offer and you can take it or walk away.
+   - A **⏱ round clock** runs while you drive (3:45 to 7:30, by town size). It waits for 20 seconds while a company decides; after that it runs again. Quick answers build trust.
+   - Press **📺** to open the big screen for the room on a projector.
    - The **🚓 police** fine grass driving, bumps and horn spam. Two fines close together bring a patrol: stop for 2 seconds to take the ticket. Fines take at most 10% off the score.
 4. At the end you see **the town the room built**, a **score** (profit and planet together, with awards): green and orange roads showed up, red broken roads did not, pale roads faded.
 5. Press **⬇ Download (CSV)** before closing the page. It is the record of every answer.
 
-The presentation plan is in the team's run sheet.
+## Rooms (each on a screen)
+
+1. **🌐 Rooms** → type a nickname → **＋ New room** → pick a future. Show the room code.
+2. Others open `/play/`, press **🌐 Rooms**, and join with the code (or `/play/#join=CODE`). Each takes a seat. Seats are the roles in that strategy: 4, 6, 6 or 8.
+3. Someone must take **🏭 Scania**: that screen drives. The host presses **▶ Start**.
+4. Company screens follow the truck and answer when Scania makes them an offer. People without a seat watch the big screen at `/play/#present=CODE`.
+
+Rooms run on a stand-in for the backend (`rooms/local.ts`): they work between windows of one browser until Luke's backend implements the same `RoomService`.
+
+The run sheet, demo script and playtest sheet are in [docs/truck-town/RUN-SHEET.md](../../../docs/truck-town/RUN-SHEET.md).
 
 ## Run it
 
@@ -50,19 +61,30 @@ Then open **http://localhost:5173/play/**.
 
 Everything is in `src/features/play/`.
 
-| File            | What it does                                                      |
-| --------------- | ----------------------------------------------------------------- |
-| `town.ts`       | Turns a strategy into a town: buildings, roads, deliveries, stars |
-| `engine.ts`     | The game rules: driving, pickups, deliveries, show up / no-show   |
-| `draw.ts`       | Draws the town on a canvas                                        |
-| `Drive.tsx`     | The driving screen and the decision panel                         |
-| `PlayApp.tsx`   | The start, town and end screens                                   |
-| `Room.tsx`      | Who shows up?: setup, role cards, results                         |
-| `sfx.ts`        | Sounds and music, made in the browser (no audio files)            |
-| `Celebrate.tsx` | The win confetti                                                  |
-| `police.ts`     | Fines and the patrol car (pure rules)                             |
-| `rules.ts`      | Round clock, and is a point on a road or on the grass             |
-| `Scorecard.tsx` | The room's score from the model in `src/model/`                   |
-| `play.test.tsx` | Tests                                                             |
+| File               | What it does                                                        |
+| ------------------ | ------------------------------------------------------------------- |
+| `town.ts`          | Turns a strategy into a town: buildings, roads, deliveries, stars   |
+| `world.ts`         | Road geometry: lanes, and is a point on the road or the grass       |
+| `traffic.ts`       | Cars: lanes, following (Intelligent Driver Model), rush hour, honk  |
+| `engine.ts`        | The game rules: driving, grass, clock, pause, deliveries, answers   |
+| `tuning.ts`        | Every number a playtest might change                                |
+| `draw.ts`          | Draws the town on a canvas                                          |
+| `Drive.tsx`        | The driving screen and its HUD                                      |
+| `Negotiation.tsx`  | The offer, counter and answer panel                                 |
+| `PlayApp.tsx`      | The screens and links (`#join=`, `#present=`)                       |
+| `Room.tsx`         | Who shows up?: setup, role cards, results                           |
+| `Lobby.tsx`        | Rooms: list, join by code, seats                                    |
+| `CompanyView.tsx`  | A company's own screen in a room                                    |
+| `Presenter.tsx`    | The big screen                                                      |
+| `LiveTown.tsx`     | The live town on other screens                                      |
+| `live.ts`          | What screens send each other while a room plays                     |
+| `rooms/`           | The room service contract, its local stand-in, players, leaderboard |
+| `sfx.ts`           | Sounds and music, made in the browser (no audio files)              |
+| `Celebrate.tsx`    | The win confetti                                                    |
+| `police.ts`        | Fines and the patrol car (pure rules)                               |
+| `rules.ts`         | Round clock                                                         |
+| `Scorecard.tsx`    | The room's score from the model in `src/model/`                     |
+| `ScoreVisuals.tsx` | Gauge, par chart, radar and counter on the scorecard                |
+| `*.test.ts(x)`     | Tests                                                               |
 
 The town uses the same content as the main game (`src/content/`), so a change there shows up here too.

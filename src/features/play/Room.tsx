@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { systemNodes } from '../../content/actors';
 import type { Option } from '../../domain/types';
-import { objectiveFor } from '../../model';
+import { buildContext, MODEL_VERSION, objectiveFor, scoreRun } from '../../model';
 import { SystemMap } from '../system-map';
 import { drawFrame, makeScenery } from './draw';
 import type { Decision, DriveResult } from './Drive';
 import { formatClock, roundClockSeconds } from './rules';
-import { Scorecard } from './Scorecard';
+import { placeOf, ranked, saveRun } from './rooms/leaderboard';
+import { Scorecard, toRunLog } from './Scorecard';
 import { buildTown, emojiFor, type Town } from './town';
 import styles from './Play.module.css';
 
@@ -257,13 +258,37 @@ export function RoomDone({
   result,
   onAgain,
   onHome,
+  runId,
+  team,
+  finishedAt,
 }: {
   option: Option;
   result: DriveResult;
-  onAgain: () => void;
+  onAgain?: () => void;
   onHome: () => void;
+  /** Set to put this run on the leaderboard (once). */
+  runId?: string;
+  team?: string;
+  /** When the round ended, for the leaderboard. */
+  finishedAt?: number;
 }) {
   const town = useMemo(() => buildTown(option), [option]);
+  // The leaderboard, ranked by par. Saved once per run.
+  const place = useMemo(() => {
+    if (!runId) return undefined;
+    const score = scoreRun(buildContext(option), toRunLog(option, result));
+    const runs = saveRun({
+      id: runId,
+      optionId: option.id,
+      team: team ?? 'This room',
+      rdi: score.rdi,
+      parShare: score.parShare,
+      at: finishedAt ?? 0,
+      modelVersion: MODEL_VERSION,
+    });
+    const n = placeOf(runs, runId, option.id);
+    return n === null ? undefined : { n, of: ranked(runs, option.id).length };
+  }, [runId, team, option, result, finishedAt]);
   const [selected, setSelected] = useState<string | null>(null);
   const { log } = result;
   const showed = log.filter((d) => d.outcome === 'showed-up').length;
@@ -286,7 +311,7 @@ export function RoomDone({
         <Overview town={town} result={result} />
       </section>
 
-      <Scorecard option={option} result={result} />
+      <Scorecard option={option} result={result} place={place} />
 
       <p className={styles.question}>{QUESTION}</p>
 
@@ -327,9 +352,11 @@ export function RoomDone({
       </details>
 
       <div className={styles.doneButtons}>
-        <button type="button" className={styles.play} onClick={onAgain}>
-          ↻ Again
-        </button>
+        {onAgain && (
+          <button type="button" className={styles.play} onClick={onAgain}>
+            ↻ Again
+          </button>
+        )}
         <button type="button" className={styles.secondary} onClick={onHome}>
           🏠 Start
         </button>
