@@ -1,0 +1,132 @@
+/* N23: scorecard pictures. Thin marks, hairline grid, text in text colours. */
+
+.gauge {
+  margin: 8px auto 14px;
+  max-width: 520px;
+}
+
+.gaugeWords {
+  margin-bottom: 8px;
+  text-align: center;
+  font-weight: 800;
+  font-size: 1.2rem;
+  color: #1c3d5a;
+}
+
+.gaugeTrack {
+  position: relative;
+  height: 16px;
+  border-radius: 999px;
+  /* Diverging: profit on the left, a grey middle, planet on the right. */
+  background: linear-gradient(90deg, var(--profit) 0%, #dee2e6 50%, var(--planet) 100%);
+}
+
+.gaugeNeedle {
+  position: absolute;
+  top: -6px;
+  width: 8px;
+  height: 28px;
+  margin-left: -4px;
+  border-radius: 4px;
+  background: #1a1814;
+  box-shadow: 0 0 0 2px #fff;
+  transition: left 0.8s cubic-bezier(0.2, 1, 0.3, 1);
+}
+
+.gaugeEnds {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: #4a5d70;
+}
+
+.visuals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px 24px;
+  align-items: center;
+  margin: 10px 0;
+}
+
+.par svg,
+.radar svg {
+  display: block;
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto;
+  overflow: visible;
+}
+
+.axis,
+.ring {
+  stroke: #dee2e6;
+  stroke-width: 1;
+  fill: none;
+}
+
+.tick {
+  font-size: 10px;
+  fill: #675f53;
+}
+
+.band {
+  fill: rgba(28, 126, 214, 0.14);
+}
+
+.parMark {
+  stroke: #1a1814;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.parLabel {
+  font-size: 10px;
+  font-weight: 700;
+  fill: #1a1814;
+}
+
+.spoke {
+  font-size: 11px;
+  font-weight: 700;
+  fill: #24425e;
+}
+
+.caption {
+  margin-top: 4px;
+  text-align: center;
+  font-size: 0.9rem;
+  color: #4a5d70;
+}
+
+.table {
+  margin-top: 6px;
+  font-size: 0.9rem;
+  text-align: left;
+}
+
+.table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid #e9ecef;
+  vertical-align: top;
+}
+
+.place {
+  margin: 6px 0;
+  text-align: center;
+  font-weight: 800;
+  color: #1c3d5a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gaugeNeedle {
+    transition: none;
+  }
+}

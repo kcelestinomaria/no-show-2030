@@ -1,0 +1,415 @@
+/* N16 and N22: rooms, seats, a company's own screen, and the big screen. */
+
+.panel {
+  width: min(100%, 640px);
+  padding: 18px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  background: #fff;
+  border-radius: 28px;
+  box-shadow: 0 6px 0 rgba(28, 61, 90, 0.18);
+}
+
+.panelTitle {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #1c3d5a;
+}
+
+.name {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: min(100%, 360px);
+  font-weight: 700;
+  color: #24425e;
+}
+
+.codeForm {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.code {
+  width: 7.2ch;
+  padding: 8px 12px;
+  border: 3px solid #ced4da;
+  border-radius: 16px;
+  font: inherit;
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.code:focus {
+  outline: none;
+  border-color: #1c7ed6;
+}
+
+.error {
+  font-weight: 700;
+  color: #c92a2a;
+}
+
+.roomList {
+  list-style: none;
+  padding: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.roomRow {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 18px;
+  background: #f1f3f5;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.roomRow:hover {
+  background: #e7f5ff;
+}
+
+.roomCode {
+  font-size: 1.3rem;
+  letter-spacing: 0.12em;
+  color: #1c3d5a;
+}
+
+.roomSeats {
+  font-size: 0.9rem;
+  color: #675f53;
+}
+
+.codeLabel {
+  font-weight: 700;
+  color: #24425e;
+}
+
+.bigCode {
+  font-size: clamp(3.4rem, 14vw, 6rem);
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  line-height: 1;
+  color: #1c3d5a;
+  text-shadow: 0 5px 0 #fff;
+}
+
+.seats {
+  list-style: none;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.seat,
+.seatMine,
+.seatTaken {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 8px;
+  border: 4px solid transparent;
+  border-radius: 20px;
+  background: #f1f3f5;
+  font: inherit;
+  cursor: pointer;
+}
+
+.seat:hover {
+  border-color: #a5d8ff;
+}
+
+.seatMine {
+  border-color: #40c057;
+  background: #ebfbee;
+  cursor: default;
+}
+
+.seatTaken {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.seat:focus-visible,
+.seatMine:focus-visible,
+.roomRow:focus-visible {
+  outline: 4px solid #1c7ed6;
+  outline-offset: 2px;
+}
+
+.seatEmoji {
+  font-size: 2.4rem;
+  line-height: 1;
+}
+
+.seatWho {
+  font-size: 0.85rem;
+  color: #4a5d70;
+}
+
+.secret {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #fff3bf;
+  font-weight: 700;
+  color: #5c4a00;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+}
+
+/* A company's own screen */
+
+.company {
+  min-height: 100vh;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  background: linear-gradient(180deg, #a5d8ff 0%, #d0ebff 45%, #b2f2bb 100%);
+  color: #1a1814;
+  text-align: center;
+}
+
+.companyHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+
+.companyName {
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: #1c3d5a;
+}
+
+.companyMeta {
+  color: #4a5d70;
+  font-weight: 600;
+}
+
+.liveFollow {
+  width: min(100%, 720px);
+  height: min(50vh, 420px);
+  border-radius: 24px;
+  box-shadow: 0 6px 0 rgba(28, 61, 90, 0.18);
+  background: #86cf72;
+}
+
+.answer {
+  width: min(100%, 560px);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  background: #fff;
+  border: 6px solid #ffd43b;
+  border-radius: 28px;
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.16);
+}
+
+.waitLine {
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: #fff;
+  font-weight: 700;
+}
+
+/* The big screen */
+
+.presenter {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  gap: 20px;
+  padding: 20px;
+  background: linear-gradient(180deg, #d0ebff 0%, #e6fcf5 100%);
+  color: #1a1814;
+}
+
+@media (max-width: 900px) {
+  .presenter {
+    grid-template-columns: 1fr;
+  }
+}
+
+.waiting {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  font-size: 1.3rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.stageHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stageTitle {
+  font-size: clamp(1.4rem, 2.6vw, 2.2rem);
+  font-weight: 800;
+  color: #1c3d5a;
+}
+
+.stageCode {
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: #fff;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.liveWhole {
+  width: 100%;
+  max-height: 78vh;
+  border-radius: 24px;
+  box-shadow: 0 6px 0 rgba(28, 61, 90, 0.18);
+  background: #86cf72;
+}
+
+.banner {
+  align-self: center;
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 1.25rem;
+  font-weight: 800;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.12);
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 18px;
+  background: #fff;
+  border-radius: 24px;
+  box-shadow: 0 6px 0 rgba(28, 61, 90, 0.18);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px;
+  border-radius: 18px;
+  background: #f1f3f5;
+}
+
+.tileLabel {
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #4a5d70;
+}
+
+.tileValue,
+.tileValueLow {
+  font-size: 3rem;
+  font-weight: 900;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: #1c3d5a;
+}
+
+.tileValueLow {
+  color: #c92a2a;
+}
+
+.tileSub {
+  font-size: 0.9rem;
+  color: #4a5d70;
+}
+
+.sideTitle {
+  margin-bottom: 6px;
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #1c3d5a;
+}
+
+.muted {
+  color: #675f53;
+  font-size: 0.95rem;
+}
+
+.feed,
+.board {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.feedYes,
+.feedNo {
+  padding: 6px 10px;
+  border-left: 5px solid #2f9e44;
+  border-radius: 8px;
+  background: #f8f9fa;
+  font-size: 0.95rem;
+}
+
+.feedNo {
+  border-left-color: #e03131;
+}
+
+.board li {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #f8f9fa;
+  font-variant-numeric: tabular-nums;
+}

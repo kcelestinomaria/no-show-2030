@@ -4,8 +4,10 @@ import { band, buildContext, scoreRun, type RunLog, type Score } from '../../mod
 import { Celebrate } from './Celebrate';
 import type { DriveResult } from './Drive';
 import { sfx } from './sfx';
+import { ParChart, profileOf, Radar, TensionGauge, useCountUp } from './ScoreVisuals';
 import { nameFor } from './town';
 import styles from './Play.module.css';
+import visual from './Score.module.css';
 
 // The room's score from the Relational Decoupling Index (src/model). It leads with the gap
 // between profit and planet, then the number. Detail sits behind one "How is this scored?".
@@ -57,7 +59,16 @@ const AWARD: Record<string, { emoji: string; name: string }> = {
   'hard-bargainer': { emoji: '💪', name: 'Hard Bargainer' },
 };
 
-export function Scorecard({ option, result }: { option: Option; result: DriveResult }) {
+export function Scorecard({
+  option,
+  result,
+  place,
+}: {
+  option: Option;
+  result: DriveResult;
+  /** Where this run sits on the leaderboard for its town. */
+  place?: { n: number; of: number };
+}) {
   const { score, range } = useMemo(() => {
     const ctx = buildContext(option);
     const run = toRunLog(option, result);
@@ -65,6 +76,8 @@ export function Scorecard({ option, result }: { option: Option; result: DriveRes
   }, [option, result]);
 
   const win = isWin(score);
+  const shown = useCountUp(Math.round(score.rdi));
+  const profile = useMemo(() => profileOf(score), [score]);
   // One sound per result: a fanfare for a win, a gentle resolve otherwise.
   useEffect(() => {
     if (win) sfx.win();
@@ -77,13 +90,23 @@ export function Scorecard({ option, result }: { option: Option; result: DriveRes
       <h2 id="score-title" className={styles.mapTitle}>
         {win && '🎉 '}Profit and planet, together
       </h2>
+      <TensionGauge profit={score.profitIndex} planet={score.planetIndex} />
       <Bar label="Profit" value={score.profitIndex} kind="profit" />
       <Bar label="Planet" value={score.planetIndex} kind="planet" />
 
-      <p className={styles.scoreBig}>
-        {Math.round(score.rdi)} <small>out of 100</small>
+      <p className={styles.scoreBig} aria-label={`${Math.round(score.rdi)} out of 100`}>
+        {Math.round(shown)} <small>out of 100</small>
       </p>
       <p className={styles.scoreLine}>{pct(score.parShare)} of the best this town allows</p>
+      {place && (
+        <p className={visual.place}>
+          🏆 Number {place.n} of {place.of} {place.of === 1 ? 'room' : 'rooms'} in this town
+        </p>
+      )}
+      <div className={visual.visuals}>
+        <ParChart rdi={score.rdi} par={score.par} low={range.low} high={range.high} />
+        <Radar profile={profile} />
+      </div>
       {score.keystone && (
         <p className={styles.scoreLine}>
           🔑 Most of it rests on <strong>{nameFor(score.keystone.actorId)}</strong> showing up.

@@ -1,5 +1,7 @@
 import { BUILDING_RADIUS, type Building, type Town } from './town';
-import { building, REACH, target, type GameState } from './engine';
+import { building, REACH, target, type Car, type GameState } from './engine';
+import { TUNING } from './tuning';
+import { ROAD_HALF_WIDTH, YARD } from './world';
 
 // Draws one frame of Truck Town on a 2D canvas. Everything here is looks only.
 
@@ -17,6 +19,7 @@ export interface Particle {
 export interface Scenery {
   trees: { x: number; y: number; emoji: string }[];
   tufts: { x: number; y: number }[];
+  ponds: { x: number; y: number; rx: number; ry: number }[];
 }
 
 export interface Camera {
@@ -55,8 +58,30 @@ export function makeScenery(town: Town): Scenery {
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy)));
-      return Math.hypot(a.x + dx * t - x, a.y + dy * t - y) < 90;
+      return Math.hypot(a.x + dx * t - x, a.y + dy * t - y) < ROAD_HALF_WIDTH + 40;
     });
+  const clear = (x: number, y: number, r: number) =>
+    !town.buildings.some((b) => Math.hypot(b.x - x, b.y - y) < BUILDING_RADIUS + 80 + r) &&
+    !town.roads.some((road) => {
+      const a = building(town, road.a);
+      const b = building(town, road.b);
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy)));
+      return Math.hypot(a.x + dx * t - x, a.y + dy * t - y) < ROAD_HALF_WIDTH + 30 + r;
+    }) &&
+    !town.stars.some((st) => Math.hypot(st.x - x, st.y - y) < 50 + r);
+  // A few ponds where there is room for them.
+  const ponds: Scenery['ponds'] = [];
+  for (let i = 0; i < 60 && ponds.length < 3; i++) {
+    const rx = 70 + rand() * 60;
+    const ry = rx * (0.55 + rand() * 0.2);
+    const x = 100 + rand() * (town.width - 200);
+    const y = 100 + rand() * (town.height - 200);
+    if (clear(x, y, rx) && !ponds.some((p) => Math.hypot(p.x - x, p.y - y) < 400)) {
+      ponds.push({ x, y, rx, ry });
+    }
+  }
   const trees: Scenery['trees'] = [];
   for (let i = 0; i < 140 && trees.length < 70; i++) {
     const x = 60 + rand() * (town.width - 120);
@@ -64,13 +89,16 @@ export function makeScenery(town: Town): Scenery {
     if (town.buildings.some((b) => Math.hypot(b.x - x, b.y - y) < BUILDING_RADIUS + 120)) continue;
     if (nearRoad(x, y)) continue;
     if (town.stars.some((st) => Math.hypot(st.x - x, st.y - y) < 70)) continue;
-    trees.push({ x, y, emoji: rand() < 0.75 ? '🌳' : rand() < 0.5 ? '🌷' : '🌻' });
+    if (ponds.some((p) => Math.hypot(p.x - x, p.y - y) < p.rx + 40)) continue;
+    const r = rand();
+    const look = r < 0.5 ? '🌳' : r < 0.65 ? '🌲' : r < 0.75 ? '🏡' : r < 0.88 ? '🌷' : '🌻';
+    trees.push({ x, y, emoji: look });
   }
   const tufts = Array.from({ length: 260 }, () => ({
     x: rand() * town.width,
     y: rand() * town.height,
   }));
-  return { trees, tufts };
+  return { trees, tufts, ponds };
 }
 
 function roundRect(
@@ -126,7 +154,7 @@ export function roadLook(
 function drawBroken(ctx: CanvasRenderingContext2D, a: Building, b: Building) {
   ctx.lineCap = 'butt';
   ctx.strokeStyle = 'rgba(224, 49, 49, 0.85)';
-  ctx.lineWidth = 22;
+  ctx.lineWidth = 30;
   ctx.setLineDash([60, 46]);
   ctx.beginPath();
   ctx.moveTo(a.x, a.y);
@@ -145,21 +173,34 @@ function drawMarker(ctx: CanvasRenderingContext2D, a: Building, b: Building, tex
   emoji(ctx, text, x, y, 36);
 }
 
+/** A two-lane road: shoulder in the road's colour, asphalt, white edge lines, yellow centre line. */
 function drawRoad(ctx: CanvasRenderingContext2D, a: Building, b: Building, edge: string) {
+  const half = TUNING.road.asphaltHalf;
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const nx = -(b.y - a.y) / len;
+  const ny = (b.x - a.x) / len;
+  const line = (off: number) => {
+    ctx.beginPath();
+    ctx.moveTo(a.x + nx * off, a.y + ny * off);
+    ctx.lineTo(b.x + nx * off, b.y + ny * off);
+    ctx.stroke();
+  };
   ctx.lineCap = 'round';
   ctx.strokeStyle = edge;
-  ctx.lineWidth = 92;
-  ctx.beginPath();
-  ctx.moveTo(a.x, a.y);
-  ctx.lineTo(b.x, b.y);
-  ctx.stroke();
+  ctx.lineWidth = half * 2 + 16;
+  line(0);
   ctx.strokeStyle = '#5b5f66';
-  ctx.lineWidth = 76;
-  ctx.stroke();
+  ctx.lineWidth = half * 2;
+  line(0);
+  ctx.lineCap = 'butt';
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  ctx.lineWidth = 4;
+  line(half - 8);
+  line(-(half - 8));
   ctx.strokeStyle = '#ffe066';
   ctx.lineWidth = 5;
   ctx.setLineDash([26, 22]);
-  ctx.stroke();
+  line(0);
   ctx.setLineDash([]);
 }
 
@@ -249,8 +290,10 @@ function drawTruck(ctx: CanvasRenderingContext2D, s: GameState) {
   ctx.restore();
 }
 
-function drawCar(ctx: CanvasRenderingContext2D, c: GameState['cars'][number]) {
+function drawCar(ctx: CanvasRenderingContext2D, c: Car) {
+  if (c.alpha <= 0) return;
   ctx.save();
+  ctx.globalAlpha = c.alpha;
   ctx.translate(c.x, c.y);
   ctx.rotate(c.angle);
   ctx.fillStyle = 'rgba(0,0,0,0.2)';
@@ -262,6 +305,18 @@ function drawCar(ctx: CanvasRenderingContext2D, c: GameState['cars'][number]) {
   ctx.fillStyle = 'rgba(255,255,255,0.8)';
   roundRect(ctx, 2, -10, 12, 20, 3);
   ctx.fill();
+  // Hazard lights while it waits on the shoulder for the truck to pass.
+  if (c.asideFor > 0 && Math.floor(c.asideFor * 4) % 2 === 0) {
+    ctx.fillStyle = '#ffa94d';
+    for (const [hx, hy] of [
+      [-24, -14],
+      [-24, 10],
+      [20, -14],
+      [20, 10],
+    ]) {
+      ctx.fillRect(hx, hy, 5, 4);
+    }
+  }
   ctx.restore();
 }
 
@@ -289,6 +344,19 @@ export function drawFrame(
   ctx.fillRect(0, 0, town.width, town.height);
   ctx.fillStyle = '#6fbb5f';
   for (const tuft of scenery.tufts) ctx.fillRect(tuft.x, tuft.y, 10, 4);
+  for (const p of scenery.ponds) {
+    ctx.fillStyle = '#5fb0d9';
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#d8efc9';
+    ctx.lineWidth = 8;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(p.x - p.rx * 0.3, p.y - p.ry * 0.3, p.rx * 0.3, p.ry * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.strokeStyle = '#5a9e4b';
   ctx.lineWidth = 16;
   ctx.strokeRect(0, 0, town.width, town.height);
@@ -309,6 +377,19 @@ export function drawFrame(
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.lineDashOffset = 0;
+  }
+
+  // Each building stands in a paved yard. It counts as road, so it should look like one.
+  for (const b of town.buildings) {
+    ctx.fillStyle = 'rgba(232, 224, 204, 0.55)';
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, YARD - 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(201, 193, 175, 0.8)';
+    ctx.lineWidth = 6;
+    ctx.setLineDash([18, 14]);
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
 
   // Roads: today's, then the ones built by deliveries.
@@ -336,7 +417,13 @@ export function drawFrame(
   }
 
   for (const tree of scenery.trees)
-    emoji(ctx, tree.emoji, tree.x, tree.y, tree.emoji === '🌳' ? 58 : 34);
+    emoji(
+      ctx,
+      tree.emoji,
+      tree.x,
+      tree.y,
+      tree.emoji === '🌳' || tree.emoji === '🌲' ? 58 : tree.emoji === '🏡' ? 50 : 34,
+    );
 
   town.stars.forEach((st, i) => {
     if (s.starsLeft[i]) emoji(ctx, '⭐', st.x, st.y + Math.sin(t * 4 + i) * 5, 36);
@@ -352,7 +439,7 @@ export function drawFrame(
     emoji(ctx, '⬇️', goal.x, goal.y - BUILDING_RADIUS - 70 + bob, 64);
   }
 
-  for (const c of s.cars) drawCar(ctx, c);
+  for (const c of s.traffic.cars) drawCar(ctx, c);
   drawTruck(ctx, s);
 
   for (const p of particles) {
