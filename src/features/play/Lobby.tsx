@@ -1,88 +1,120 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { options } from '../../content/options';
-import { buildContext, objectiveFor, seatsOf } from '../../model';
+import { UsernameForm } from '../account/UsernameForm';
+import { ROOM_CODE, normaliseCode, RoomError, seatsForTown, type RoomView } from '../../lib/rooms';
+import { buildContext, objectiveFor } from '../../model';
 import { SECRET_AIM } from './Room';
+import { roomsApi, type Identity } from './rooms/backend';
 import { formatClock, roundClockSeconds } from './rules';
-import { getPlayer, setPlayerName } from './rooms/player';
-import { rooms } from './rooms/local';
-import { normaliseCode, seatOf, takenSeats, type Player, type Room } from './rooms/service';
 import { emojiFor, nameFor } from './town';
 import styles from './Play.module.css';
 import ui from './Rooms.module.css';
 
-// N16: the lobby. A host creates a room for a strategy; people browse open rooms or type a
-// code, and take a seat. Seats are the roles in that strategy (4, 6, 6 or 8). Empty seats
-// are played by bots; people without a seat watch on the big screen.
+// N16: the lobby, on Luke's rooms API (src/lib/rooms.ts). A host opens a room for a strategy
+// and drives (the Scania seat); people browse open rooms or type the code, and take a
+// company seat. Seats are the roles in that strategy (4, 6, 6 or 8). Empty seats are played
+// by bots; people without a seat watch the big screen.
 
 export const optionById = (id: string) => options.find((o) => o.id === id);
 
 /** The seats a room for this strategy has: Scania first, then every company that decides. */
 export function seatsForOption(optionId: string): string[] {
-  const option = optionById(optionId);
-  return option ? seatsOf(buildContext(option)) : [];
+  return seatsForTown(optionId) ?? [];
 }
 
-function NameField({ player, onChange }: { player: Player; onChange: (p: Player) => void }) {
+const message = (e: unknown) =>
+  e instanceof RoomError ? e.message : 'Something went wrong. Try again.';
+
+/** Who you are: Luke's username form online, a nickname box offline. */
+export function WhoAreYou({ identity }: { identity: Identity }) {
+  if (identity.online) return <UsernameForm account={identity.account} submitLabel="Play" />;
   return (
     <label className={ui.name}>
       <span>Your nickname</span>
       <input
         className={styles.askInput}
-        value={player.name}
+        value={identity.localName}
         maxLength={24}
         autoComplete="nickname"
         placeholder="e.g. Sam"
-        onChange={(e) => onChange(setPlayerName(e.target.value))}
+        onChange={(e) => identity.setLocalName(e.target.value)}
       />
     </label>
   );
 }
 
 export function RoomsScreen({
+  identity,
   initialCode = '',
   onCreate,
   onJoin,
   onBack,
 }: {
+  identity: Identity;
   initialCode?: string;
   onCreate: () => void;
-  onJoin: (code: string) => void;
+  onJoin: (room: RoomView) => void;
   onBack: () => void;
 }) {
-  const [player, setPlayer] = useState(getPlayer);
-  const [open, setOpen] = useState<Room[]>([]);
+  const { me } = identity;
+  const api = useMemo(() => roomsApi(me), [me?.id, me?.nickname]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [open, setOpen] = useState<RoomView[]>([]);
+  const [mine, setMine] = useState<RoomView | null>(null);
   const [code, setCode] = useState(normaliseCode(initialCode));
   const [error, setError] = useState('');
-  const named = player.name.trim().length > 0;
 
   useEffect(() => {
-    const svc = rooms();
-    void svc.list().then(setOpen);
-    const stop = svc.watchList(setOpen);
-    // Rooms go stale without anyone saying so; look again now and then.
-    const id = window.setInterval(() => void svc.list().then(setOpen), 5000);
+    if (!me) return;
+    let live = true;
+    const look = () =>
+      void api.listOpenRooms().then(
+        (rooms) => live && setOpen(rooms),
+        () => {},
+      );
+    look();
+    // A room you are already in, to go back to after a reload.
+    void api.myRoom().then(
+      (room) => live && setMine(room),
+      () => {},
+    );
+    const id = window.setInterval(look, 4000);
     return () => {
-      stop();
+      live = false;
       window.clearInterval(id);
     };
-  }, []);
+  }, [api, me]);
 
   const join = async (c: string) => {
-    if (!named) {
-      setError('Pick a nickname first.');
-      return;
+    if (!me) return setError('Pick a name first.');
+    try {
+      onJoin(await api.findRoom(c));
+    } catch (e) {
+      setError(message(e));
     }
-    const room = await rooms().get(c);
-    if (!room) setError(`No room called ${c}. Check the code on the big screen.`);
-    else onJoin(c);
   };
+
+  // A link with a code (#join=…) joins as soon as the player has a name.
+  const tried = useRef(false);
+  useEffect(() => {
+    const linked = normaliseCode(initialCode);
+    if (me && !tried.current && ROOM_CODE.test(linked)) {
+      tried.current = true;
+      void api.findRoom(linked).then(onJoin, (e: unknown) => setError(message(e)));
+    }
+  }, [me, initialCode, api, onJoin]);
 
   return (
     <main className={styles.menu}>
       <h1 className={styles.subtitle}>Rooms</h1>
       <p className={styles.lead}>Play Who shows up? together, each on your own screen.</p>
 
-      <NameField player={player} onChange={setPlayer} />
+      <WhoAreYou identity={identity} />
+
+      {me && mine && (
+        <button type="button" className={styles.secondary} onClick={() => onJoin(mine)}>
+          ↩ Back to room {mine.code}
+        </button>
+      )}
 
       <section className={ui.panel} aria-labelledby="join-title">
         <h2 id="join-title" className={ui.panelTitle}>
@@ -92,23 +124,22 @@ export function RoomsScreen({
           className={ui.codeForm}
           onSubmit={(e) => {
             e.preventDefault();
-            if (code.length === 4) void join(code);
+            if (ROOM_CODE.test(code)) void join(code);
           }}
         >
           <input
             className={ui.code}
             value={code}
             onChange={(e) => {
-              setCode(normaliseCode(e.target.value));
+              setCode(normaliseCode(e.target.value).slice(0, 6));
               setError('');
             }}
             aria-label="Room code"
-            placeholder="ABCD"
+            placeholder="ABC234"
             autoCapitalize="characters"
             autoComplete="off"
-            inputMode="text"
           />
-          <button type="submit" className={styles.yes} disabled={code.length !== 4}>
+          <button type="submit" className={styles.yes} disabled={!ROOM_CODE.test(code) || !me}>
             Join
           </button>
         </form>
@@ -123,19 +154,21 @@ export function RoomsScreen({
         <h2 id="open-title" className={ui.panelTitle}>
           Open rooms
         </h2>
-        {open.length === 0 ? (
+        {!me ? (
+          <p className={styles.askHint}>Pick a name to see the open rooms.</p>
+        ) : open.length === 0 ? (
           <p className={styles.askHint}>No open rooms yet. Make one!</p>
         ) : (
           <ul className={ui.roomList}>
             {open.map((r) => {
-              const option = optionById(r.optionId);
+              const taken = r.seats.filter((s) => s.playerId).length;
               return (
-                <li key={r.code}>
-                  <button type="button" className={ui.roomRow} onClick={() => void join(r.code)}>
+                <li key={r.id}>
+                  <button type="button" className={ui.roomRow} onClick={() => onJoin(r)}>
                     <strong className={ui.roomCode}>{r.code}</strong>
-                    <span>{option?.title ?? r.optionId}</span>
+                    <span>{optionById(r.town)?.title ?? r.town}</span>
                     <span className={ui.roomSeats}>
-                      {takenSeats(r)} / {r.seats.length} seats · {r.hostName}
+                      {taken} / {r.seats.length} seats · {r.hostName}
                     </span>
                   </button>
                 </li>
@@ -148,7 +181,7 @@ export function RoomsScreen({
       <button
         type="button"
         className={styles.play}
-        onClick={() => (named ? onCreate() : setError('Pick a nickname first.'))}
+        onClick={() => (me ? onCreate() : setError('Pick a name first.'))}
       >
         ＋ New room
       </button>
@@ -159,40 +192,55 @@ export function RoomsScreen({
   );
 }
 
-/** Creates a room for a strategy and returns its code. */
-export async function createRoom(optionId: string): Promise<string> {
-  const room = await rooms().create(optionId, seatsForOption(optionId), getPlayer());
-  return room.code;
+/** Opens a room for a strategy. The host takes the Scania seat: the host's screen drives. */
+export async function createRoom(identity: Identity, optionId: string): Promise<RoomView> {
+  const api = roomsApi(identity.me);
+  const room = await api.createRoom(optionId);
+  return api.claimSeat(room.id, 'scania');
+}
+
+/** Starts the game: the host only. Returns the run the answers are logged to. */
+export async function startRoom(identity: Identity, room: RoomView) {
+  const deliveries = buildContext(optionById(room.town)!).relations.length;
+  return roomsApi(identity.me).startRoom(room.id, roundClockSeconds(deliveries));
 }
 
 export function LobbyScreen({
-  code,
+  identity,
+  roomId,
   onPlaying,
   onLeave,
 }: {
-  code: string;
-  onPlaying: (room: Room) => void;
+  identity: Identity;
+  roomId: string;
+  /** The game started. The host gets the run id; everyone else gets it from the host's screen. */
+  onPlaying: (room: RoomView, runId: string | null) => void;
   onLeave: () => void;
 }) {
-  const me = useMemo(() => getPlayer(), []);
-  const [room, setRoom] = useState<Room | null | undefined>(undefined);
+  const { me } = identity;
+  const api = useMemo(() => roomsApi(me), [me?.id, me?.nickname]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [room, setRoom] = useState<RoomView | null | undefined>(undefined);
   const [error, setError] = useState('');
+  const [starting, setStarting] = useState(false);
 
+  useEffect(() => api.watchRoom(roomId, setRoom), [api, roomId]);
+  // Keep the room from being cleaned up while it is on screen.
   useEffect(() => {
-    const svc = rooms();
-    void svc.get(code).then(setRoom);
-    return svc.watch(code, setRoom);
-  }, [code]);
+    const id = window.setInterval(() => void api.keepAlive(roomId).catch(() => {}), 60_000);
+    return () => window.clearInterval(id);
+  }, [api, roomId]);
 
+  const host = !!room && room.hostId === me?.id;
   useEffect(() => {
-    if (room && room.status === 'playing') onPlaying(room);
-  }, [room, onPlaying]);
+    // The host moves on when its own start call returns (it needs the run id).
+    if (room && room.status === 'playing' && !host) onPlaying(room, null);
+  }, [room, host, onPlaying]);
 
   if (room === undefined) return <main className={styles.menu} aria-busy="true" />;
-  if (room === null)
+  if (room === null || room.status === 'closed' || room.status === 'finished')
     return (
       <main className={styles.menu}>
-        <h1 className={styles.subtitle}>This room is gone</h1>
+        <h1 className={styles.subtitle}>This room is closed</h1>
         <p className={styles.lead}>It may have finished, or nobody used it for a while.</p>
         <button type="button" className={styles.play} onClick={onLeave}>
           ← Rooms
@@ -200,26 +248,17 @@ export function LobbyScreen({
       </main>
     );
 
-  const option = optionById(room.optionId);
-  const mine = seatOf(room, me.id);
-  const host = room.hostId === me.id;
-  const driver = room.seats.find((s) => s.actorId === 'scania');
+  const option = optionById(room.town);
+  const mine = room.seats.find((s) => s.playerId === me?.id);
   const deliveries = option ? buildContext(option).relations.length : 0;
-  const people = takenSeats(room);
+  const people = room.seats.filter((s) => s.playerId).length;
 
-  const claim = async (actorId: string) => {
-    const r = await rooms().claimSeat(code, actorId, me);
-    if (r.ok) {
+  const claim = async (seat: string) => {
+    try {
+      setRoom(await api.claimSeat(room.id, seat));
       setError('');
-      setRoom(r.room);
-    } else {
-      setError(
-        r.reason === 'taken'
-          ? 'Someone just took that seat. Pick another.'
-          : r.reason === 'started'
-            ? 'The game has started.'
-            : 'That seat is not in this room.',
-      );
+    } catch (e) {
+      setError(message(e));
     }
   };
 
@@ -236,34 +275,37 @@ export function LobbyScreen({
 
       <section className={ui.panel} aria-labelledby="seats-title">
         <h2 id="seats-title" className={ui.panelTitle}>
-          Pick a seat
+          {host ? 'You drive. Who decides?' : 'Pick a seat'}
         </h2>
         <p className={styles.askHint}>
-          Empty seats are played by 🤖 bots. Scania drives; everyone else decides whether their
-          company shows up.
+          {room.hostName} drives as Scania. Everyone else decides whether their company shows up.
+          Empty seats are played by 🤖 bots.
         </p>
         <ul className={ui.seats}>
           {room.seats.map((s) => {
-            const isMine = s.playerId === me.id;
-            const taken = !!s.playerId && !isMine;
+            const isMine = !!me && s.playerId === me.id;
+            const driver = s.key === 'scania';
+            const blocked = (!!s.playerId && !isMine) || driver || host;
             return (
-              <li key={s.actorId}>
+              <li key={s.key}>
                 <button
                   type="button"
-                  className={isMine ? ui.seatMine : taken ? ui.seatTaken : ui.seat}
-                  disabled={taken}
+                  className={isMine ? ui.seatMine : blocked ? ui.seatTaken : ui.seat}
+                  disabled={blocked && !isMine}
                   aria-pressed={isMine}
-                  onClick={() => (isMine ? undefined : void claim(s.actorId))}
+                  onClick={() => (isMine ? undefined : void claim(s.key))}
                 >
                   <span className={ui.seatEmoji} aria-hidden="true">
-                    {emojiFor(s.actorId)}
+                    {emojiFor(s.key)}
                   </span>
-                  <strong>{nameFor(s.actorId)}</strong>
+                  <strong>{nameFor(s.key)}</strong>
                   <span className={ui.seatWho}>
-                    {s.playerId
-                      ? `${isMine ? 'You' : s.playerName}${s.ready ? ' ✓ ready' : ''}`
-                      : s.actorId === 'scania'
-                        ? 'Driver: needs a person'
+                    {driver
+                      ? `🚚 ${isMine ? 'You drive' : `${room.hostName} drives`}`
+                      : s.playerId
+                        ? isMine
+                          ? 'You'
+                          : s.nickname
                         : '🤖 bot for now'}
                   </span>
                 </button>
@@ -278,39 +320,33 @@ export function LobbyScreen({
         )}
       </section>
 
-      {mine && mine.actorId !== 'scania' && (
+      {mine && mine.key !== 'scania' && (
         <p className={ui.secret}>
-          <span aria-hidden="true">🤫</span> Your secret aim:{' '}
-          {SECRET_AIM[objectiveFor(mine.actorId)]}
+          <span aria-hidden="true">🤫</span> Your secret aim: {SECRET_AIM[objectiveFor(mine.key)]}
         </p>
       )}
 
-      <div className={styles.doneButtons}>
-        {mine && (
-          <button
-            type="button"
-            className={mine.ready ? styles.secondary : styles.play}
-            onClick={() => void rooms().setReady(code, me.id, !mine.ready)}
-          >
-            {mine.ready ? '✓ Ready' : 'I’m ready'}
-          </button>
-        )}
-        {host && (
-          <button
-            type="button"
-            className={styles.play}
-            disabled={!driver?.playerId}
-            title={driver?.playerId ? undefined : 'Someone has to take the Scania seat and drive.'}
-            onClick={() => void rooms().start(code, me.id)}
-          >
-            ▶ Start ({people} {people === 1 ? 'person' : 'people'})
-          </button>
-        )}
-      </div>
-      {host && !driver?.playerId && (
-        <p className={styles.askHint}>Someone has to take the 🏭 Scania seat to drive.</p>
+      {host ? (
+        <button
+          type="button"
+          className={styles.play}
+          disabled={starting}
+          onClick={async () => {
+            setStarting(true);
+            try {
+              const { runId } = await startRoom(identity, room);
+              onPlaying({ ...room, status: 'playing' }, runId);
+            } catch (e) {
+              setError(message(e));
+              setStarting(false);
+            }
+          }}
+        >
+          ▶ Start ({people} {people === 1 ? 'person' : 'people'})
+        </button>
+      ) : (
+        <p className={styles.askHint}>{room.hostName} starts the game.</p>
       )}
-      {!host && <p className={styles.askHint}>{room.hostName} starts the game.</p>}
 
       <p className={styles.extra}>
         No seat? Watch on the{' '}
@@ -321,11 +357,11 @@ export function LobbyScreen({
       </p>
 
       <div className={ui.row}>
-        {mine && (
+        {mine && !host && (
           <button
             type="button"
             className={styles.linkButton}
-            onClick={() => void rooms().leaveSeat(code, me.id)}
+            onClick={() => void api.leaveSeat(room.id).catch(() => {})}
           >
             Leave my seat
           </button>
@@ -334,11 +370,12 @@ export function LobbyScreen({
           type="button"
           className={styles.linkButton}
           onClick={() => {
-            void rooms().leaveSeat(code, me.id);
+            // A host leaving closes the lobby; anyone else just stands up.
+            void (host ? api.endRoom(room.id) : api.leaveSeat(room.id)).catch(() => {});
             onLeave();
           }}
         >
-          ← Leave the room
+          {host ? '✕ Close the room' : '← Leave the room'}
         </button>
       </div>
     </main>

@@ -6,11 +6,11 @@ Each strategy is a town. The buildings are the companies on the map, and the roa
 
 ## Two ways to play
 
-| Mode                 | For                      | What happens                                                                                                                                           |
-| -------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **▶ Play**           | Anyone, even small kids  | Drive, grab each box, drop it off. Every delivery builds a road. At the end you see the real system map you built.                                     |
-| **👥 Who shows up?** | A room, as our provotype | The audience hold company cards. At each drop-off the truck stops and that company decides: show up or no-show. A no-show leaves a broken road.        |
-| **🌐 Rooms**         | A room, each on a screen | A host makes a room and people join with a 4-letter code and take a seat. Scania drives; each company answers on its own screen. Empty seats are bots. |
+| Mode                 | For                      | What happens                                                                                                                                                |
+| -------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **▶ Play**           | Anyone, even small kids  | Drive, grab each box, drop it off. Every delivery builds a road. At the end you see the real system map you built.                                          |
+| **👥 Who shows up?** | A room, as our provotype | The audience hold company cards. At each drop-off the truck stops and that company decides: show up or no-show. A no-show leaves a broken road.             |
+| **🌐 Rooms**         | A room, each on a screen | A host makes a room and people join with a 6-character code and take a seat. The host drives; each company answers on its own screen. Empty seats are bots. |
 
 ## How to play
 
@@ -39,12 +39,16 @@ Collect ⭐ on the way. Stay on the road: the grass is slow. Press **Space** or 
 
 ## Rooms (each on a screen)
 
-1. **🌐 Rooms** → type a nickname → **＋ New room** → pick a future. Show the room code.
-2. Others open `/play/`, press **🌐 Rooms**, and join with the code (or `/play/#join=CODE`). Each takes a seat. Seats are the roles in that strategy: 4, 6, 6 or 8.
-3. Someone must take **🏭 Scania**: that screen drives. The host presses **▶ Start**.
+1. **🌐 Rooms** → pick a username → **＋ New room** → pick a future. Show the room code. The host sits in **🏭 Scania** and drives.
+2. Others open `/play/`, press **🌐 Rooms**, and join with the code (or `/play/#join=CODE`). Each takes a company seat. Seats are the roles in that strategy: 4, 6, 6 or 8.
+3. The host presses **▶ Start**.
 4. Company screens follow the truck and answer when Scania makes them an offer. People without a seat watch the big screen at `/play/#present=CODE`.
 
-Rooms run on a stand-in for the backend (`rooms/local.ts`): they work between windows of one browser until Luke's backend implements the same `RoomService`.
+**The backend.** Rooms use Luke's rooms API (`src/lib/rooms.ts`), live channel (`src/lib/live.ts`), username sign-in and server scoring (`src/lib/scores.ts`). The host's screen runs the game and sends it to the others: the truck 4 times a second, a snapshot when something changes, the clock every second. The other screens move the traffic themselves in between. Answers go into the event log: the driver's screen writes Scania's and the bots', each company writes its own. At the end the server scores the run and the leaderboard ranks it.
+
+Without Supabase (no `.env.local`), `rooms/local.ts` and `rooms/localLive.ts` give the same interfaces in one browser, so rooms still work between windows, and the leaderboard is kept in that browser.
+
+**Playtests.** The results screen has a **📋 Playtest sheet** with the run sheet's numbers filled in. `npm run playtest:sim` runs a scripted driver through every town to check the round clock before people play.
 
 The run sheet, demo script and playtest sheet are in [docs/truck-town/RUN-SHEET.md](../../../docs/truck-town/RUN-SHEET.md).
 
@@ -61,30 +65,33 @@ Then open **http://localhost:5173/play/**.
 
 Everything is in `src/features/play/`.
 
-| File               | What it does                                                        |
-| ------------------ | ------------------------------------------------------------------- |
-| `town.ts`          | Turns a strategy into a town: buildings, roads, deliveries, stars   |
-| `world.ts`         | Road geometry: lanes, and is a point on the road or the grass       |
-| `traffic.ts`       | Cars: lanes, following (Intelligent Driver Model), rush hour, honk  |
-| `engine.ts`        | The game rules: driving, grass, clock, pause, deliveries, answers   |
-| `tuning.ts`        | Every number a playtest might change                                |
-| `draw.ts`          | Draws the town on a canvas                                          |
-| `Drive.tsx`        | The driving screen and its HUD                                      |
-| `Negotiation.tsx`  | The offer, counter and answer panel                                 |
-| `PlayApp.tsx`      | The screens and links (`#join=`, `#present=`)                       |
-| `Room.tsx`         | Who shows up?: setup, role cards, results                           |
-| `Lobby.tsx`        | Rooms: list, join by code, seats                                    |
-| `CompanyView.tsx`  | A company's own screen in a room                                    |
-| `Presenter.tsx`    | The big screen                                                      |
-| `LiveTown.tsx`     | The live town on other screens                                      |
-| `live.ts`          | What screens send each other while a room plays                     |
-| `rooms/`           | The room service contract, its local stand-in, players, leaderboard |
-| `sfx.ts`           | Sounds and music, made in the browser (no audio files)              |
-| `Celebrate.tsx`    | The win confetti                                                    |
-| `police.ts`        | Fines and the patrol car (pure rules)                               |
-| `rules.ts`         | Round clock                                                         |
-| `Scorecard.tsx`    | The room's score from the model in `src/model/`                     |
-| `ScoreVisuals.tsx` | Gauge, par chart, radar and counter on the scorecard                |
-| `*.test.ts(x)`     | Tests                                                               |
+| File               | What it does                                                            |
+| ------------------ | ----------------------------------------------------------------------- |
+| `town.ts`          | Turns a strategy into a town: buildings, roads, deliveries, stars       |
+| `world.ts`         | Road geometry: lanes, and is a point on the road or the grass           |
+| `traffic.ts`       | Cars: lanes, following (Intelligent Driver Model), rush hour, honk      |
+| `engine.ts`        | The game rules: driving, grass, clock, pause, deliveries, answers       |
+| `tuning.ts`        | Every number a playtest might change                                    |
+| `draw.ts`          | Draws the town on a canvas                                              |
+| `Drive.tsx`        | The driving screen and its HUD                                          |
+| `Negotiation.tsx`  | The offer, counter and answer panel                                     |
+| `PlayApp.tsx`      | The screens and links (`#join=`, `#present=`)                           |
+| `Room.tsx`         | Who shows up?: setup, role cards, results                               |
+| `Lobby.tsx`        | Rooms: list, join by code, seats                                        |
+| `CompanyView.tsx`  | A company's own screen in a room                                        |
+| `Presenter.tsx`    | The big screen                                                          |
+| `LiveTown.tsx`     | The live town on other screens                                          |
+| `live.ts`          | What screens send each other while a room plays                         |
+| `rooms/`           | Which backend (`backend.ts`), its local stand-ins, players, leaderboard |
+| `liveGame.ts`      | The driving screen's link to a room, and the watching screens' side     |
+| `playtest.ts`      | The playtest sheet, filled in from a round                              |
+| `autopilot.ts`     | A scripted driver, to check the round clock (`npm run playtest:sim`)    |
+| `sfx.ts`           | Sounds and music, made in the browser (no audio files)                  |
+| `Celebrate.tsx`    | The win confetti                                                        |
+| `police.ts`        | Fines and the patrol car (pure rules)                                   |
+| `rules.ts`         | Round clock                                                             |
+| `Scorecard.tsx`    | The room's score from the model in `src/model/`                         |
+| `ScoreVisuals.tsx` | Gauge, par chart, radar and counter on the scorecard                    |
+| `*.test.ts(x)`     | Tests                                                                   |
 
 The town uses the same content as the main game (`src/content/`), so a change there shows up here too.

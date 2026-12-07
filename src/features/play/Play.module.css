@@ -1194,3 +1194,27 @@ a.round {
   font-size: 1.5rem;
   vertical-align: -0.15em;
 }
+
+/* N24: the playtest sheet on the results screen. */
+.sheet {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.sheet div {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f6f4ef;
+}
+
+.sheet dt {
+  font-size: 0.8rem;
+  color: #675f53;
+}
+
+.sheet dd {
+  margin: 2px 0 0;
+  font-weight: 700;
+}

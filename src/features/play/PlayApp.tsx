@@ -2,16 +2,20 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { options } from '../../content/options';
 import type { Option } from '../../domain/types';
 import { SystemMap } from '../system-map';
+import { ROOM_CODE, normaliseCode, RoomError, type RoomView } from '../../lib/rooms';
+import { requestScore } from '../../lib/scores';
+import { getSupabase } from '../../lib/supabase';
 import { CompanyView } from './CompanyView';
 import { Drive, type DriveResult } from './Drive';
 import type { Mode } from './engine';
 import type { LiveLink, Who } from './live';
-import { createRoom, LobbyScreen, optionById, RoomsScreen } from './Lobby';
+import { driverLink, savedRun } from './liveGame';
+import { createRoom, LobbyScreen, optionById, RoomsScreen, WhoAreYou } from './Lobby';
 import { Presenter } from './Presenter';
 import { RoomCards, RoomDone, RoomReady } from './Room';
+import { roomsApi, useIdentity, useLiveRoom, type Identity, type Me } from './rooms/backend';
+import { localLive, SCREEN_CODE, screenCode, screenLive } from './rooms/localLive';
 import { getPlayer } from './rooms/player';
-import { rooms } from './rooms/local';
-import { makeCode, normaliseCode, seatOf, type Room } from './rooms/service';
 import { sfx } from './sfx';
 import { buildTown } from './town';
 import styles from './Play.module.css';
@@ -38,43 +42,33 @@ type Screen =
       team?: string;
       again: boolean;
       finishedAt: number;
+      /** Scored on the server: the leaderboard place comes from there. */
+      server?: boolean;
     }
   // Rooms, each on their own screen (N16), and the big screen (N22).
   | { name: 'rooms'; code?: string }
   | { name: 'newRoom' }
-  | { name: 'lobby'; code: string }
-  | { name: 'online'; room: Room }
+  | { name: 'lobby'; roomId: string; code: string }
+  | { name: 'online'; room: RoomView; runId: string | null }
   | { name: 'present'; code: string };
 
-/** Links into the game: #join=ABCD opens a room's lobby, #present=ABCD its big screen. */
+/**
+ * Links into the game: #join=ABC234 opens a room (after picking a name), #present=ABC234 its
+ * big screen. #present=ABCD is the big screen of a one-screen round in this browser.
+ */
 export function screenFromHash(hash: string): Screen {
-  const m = /^#(join|present)=([A-Za-z]{4})$/.exec(hash);
+  const m = /^#(join|present)=([A-Za-z0-9]{4,6})$/.exec(hash);
   if (!m) return { name: 'start' };
   const code = normaliseCode(m[2]);
-  if (m[1] === 'present') return { name: 'present', code };
-  return getPlayer().name ? { name: 'lobby', code } : { name: 'rooms', code };
+  if (m[1] === 'present' && (ROOM_CODE.test(code) || SCREEN_CODE.test(code)))
+    return { name: 'present', code };
+  if (m[1] === 'join' && ROOM_CODE.test(code)) return { name: 'rooms', code };
+  return { name: 'start' };
 }
 
 function setHash(hash: string) {
   if (window.location.hash === hash) return;
   window.history.replaceState(null, '', hash ? `#${hash}` : window.location.pathname);
-}
-
-const links = new Map<string, LiveLink>();
-
-/** The driving screen's line to a room: snapshots out, company answers in. One per code. */
-function linkFor(code: string): LiveLink {
-  let link = links.get(code);
-  if (!link) {
-    const svc = rooms();
-    link = {
-      code,
-      publish: (snap) => svc.publish(code, snap),
-      onAnswer: (cb) => svc.watchAnswers(code, cb),
-    };
-    links.set(code, link);
-  }
-  return link;
 }
 
 /** A friendly name and picture for each strategy's town. */
@@ -87,6 +81,7 @@ const TOWN_LOOK: Record<string, { emoji: string; kid: string; color: string }> =
 
 export function PlayApp() {
   const [screen, setScreen] = useState<Screen>(() => screenFromHash(window.location.hash));
+  const identity = useIdentity();
   // Each screen starts at the top.
   useEffect(() => {
     window.scrollTo?.(0, 0);
@@ -99,8 +94,15 @@ export function PlayApp() {
     else setHash('');
   }, [screen]);
   const drive = (option: Option, mode: Mode, bots = false) =>
-    setScreen({ name: 'drive', option, mode, run: Date.now(), bots, code: makeCode() });
-  const onPlaying = useCallback((room: Room) => setScreen({ name: 'online', room }), []);
+    setScreen({ name: 'drive', option, mode, run: Date.now(), bots, code: screenCode() });
+  const onPlaying = useCallback(
+    (room: RoomView, runId: string | null) => setScreen({ name: 'online', room, runId }),
+    [],
+  );
+  const onJoin = useCallback(
+    (room: RoomView) => setScreen({ name: 'lobby', roomId: room.id, code: room.code }),
+    [],
+  );
 
   switch (screen.name) {
     case 'start':
@@ -114,9 +116,10 @@ export function PlayApp() {
     case 'rooms':
       return (
         <RoomsScreen
+          identity={identity}
           initialCode={screen.code}
           onCreate={() => setScreen({ name: 'newRoom' })}
-          onJoin={(code) => setScreen({ name: 'lobby', code })}
+          onJoin={onJoin}
           onBack={() => setScreen({ name: 'start' })}
         />
       );
@@ -127,39 +130,54 @@ export function PlayApp() {
           title="Which future does your room play?"
           onBack={() => setScreen({ name: 'rooms' })}
           onPick={(option) =>
-            void createRoom(option.id).then((code) => setScreen({ name: 'lobby', code }))
+            void createRoom(identity, option.id).then(onJoin, (e: unknown) => {
+              window.alert(
+                e instanceof RoomError && e.code === 'too-many-rooms'
+                  ? 'You already host 3 open rooms. Close one first.'
+                  : 'Could not open a room. Try again.',
+              );
+              setScreen({ name: 'rooms' });
+            })
           }
         />
       );
     case 'lobby':
       return (
         <LobbyScreen
-          code={screen.code}
+          identity={identity}
+          roomId={screen.roomId}
           onPlaying={onPlaying}
           onLeave={() => setScreen({ name: 'rooms' })}
         />
       );
     case 'online':
+      if (!identity.me) return <SignIn identity={identity} />;
       return (
         <OnlineGame
           room={screen.room}
-          onDone={(result) => {
-            const option = optionById(screen.room.optionId)!;
+          runId={screen.runId}
+          me={identity.me}
+          onDone={(result, server) => {
+            const option = optionById(screen.room.town)!;
             setScreen({
               name: 'roomDone',
               option,
               result,
-              runId: `${screen.room.code}-${screen.room.createdAt}`,
+              runId: server ? screen.runId! : `${screen.room.code}-${screen.room.createdAt}`,
               team: `Room ${screen.room.code}`,
               again: false,
               finishedAt: Date.now(),
+              server,
             });
           }}
           onLeave={() => setScreen({ name: 'start' })}
         />
       );
     case 'present':
-      return <Presenter code={screen.code} />;
+      // A room's big screen needs a signed-in viewer online; a one-screen round does not.
+      if (ROOM_CODE.test(screen.code) && identity.online && !identity.me)
+        return <SignIn identity={identity} />;
+      return <Presenter code={screen.code} me={identity.me ?? screenViewer()} />;
     case 'pick':
       return (
         <Pick
@@ -200,7 +218,7 @@ export function PlayApp() {
                 : { name: 'pick', mode: 'play' },
             )
           }
-          link={screen.mode === 'room' ? linkFor(screen.code) : undefined}
+          code={screen.mode === 'room' ? screen.code : undefined}
           onDone={(result) =>
             setScreen(
               screen.mode === 'room'
@@ -226,6 +244,7 @@ export function PlayApp() {
           runId={screen.runId}
           team={screen.team}
           finishedAt={screen.finishedAt}
+          server={screen.server}
           onAgain={
             screen.again ? () => drive(screen.option, 'room', screen.result.bots) : undefined
           }
@@ -360,6 +379,7 @@ function DriveScreen({
   mode,
   bots,
   link,
+  code,
   seat,
   onHome,
   onDone,
@@ -368,17 +388,34 @@ function DriveScreen({
   mode: Mode;
   bots: boolean;
   link?: LiveLink;
+  /** A one-screen round: its big screen, in this browser, opens with this code. */
+  code?: string;
   seat?: (actorId: string) => Who;
   onHome: () => void;
   onDone: (result: DriveResult) => void;
 }) {
   const town = useMemo(() => buildTown(option), [option]);
+  const screenRoom = useLiveRoom(code ? screenLive(code, 'scania') : null, localLive);
+  const screenLink = useMemo(
+    () =>
+      screenRoom && code
+        ? driverLink({
+            live: screenRoom,
+            roomId: `local-${code}`,
+            presentCode: code,
+            runId: null,
+            client: null,
+            seatOf: () => 'here',
+          })
+        : undefined,
+    [screenRoom, code],
+  );
   return (
     <Drive
       town={town}
       mode={mode}
       bots={bots}
-      link={link}
+      link={link ?? screenLink}
       seat={seat}
       onHome={onHome}
       onDone={onDone}
@@ -386,31 +423,66 @@ function DriveScreen({
   );
 }
 
-/** A room's game on this device: Scania drives, a company answers, anyone else watches. */
+/** Offline, a big screen with no nickname yet still needs an id to watch with. */
+function screenViewer(): Me {
+  return { id: getPlayer().id, nickname: 'Big screen' };
+}
+
+function SignIn({ identity }: { identity: Identity }) {
+  return (
+    <main className={styles.menu}>
+      <h1 className={styles.subtitle}>Who are you?</h1>
+      <WhoAreYou identity={identity} />
+    </main>
+  );
+}
+
+/** A room's game on this device: the host drives, a company answers, anyone else watches. */
 function OnlineGame({
   room,
+  runId,
+  me,
   onDone,
   onLeave,
 }: {
-  room: Room;
-  onDone: (result: DriveResult) => void;
+  room: RoomView;
+  runId: string | null;
+  me: Me;
+  /** `server`: the run was scored on the server. */
+  onDone: (result: DriveResult, server: boolean) => void;
   onLeave: () => void;
 }) {
-  const me = useMemo(() => getPlayer(), []);
-  const mine = seatOf(room, me.id);
-  const option = optionById(room.optionId)!;
-  const link = useMemo(() => linkFor(room.code), [room.code]);
+  const mine = room.seats.find((s) => s.playerId === me.id);
+  const driving = room.hostId === me.id;
+  const option = optionById(room.town)!;
+  const client = getSupabase();
+  const live = useLiveRoom(
+    driving
+      ? {
+          roomId: room.id,
+          hostId: room.hostId,
+          me: { id: me.id, nickname: me.nickname, seat: 'scania' },
+        }
+      : null,
+  );
   const seat = useCallback(
     (actorId: string): Who => {
-      const s = room.seats.find((x) => x.actorId === actorId);
+      const s = room.seats.find((x) => x.key === actorId);
       if (!s?.playerId) return 'bot';
       return s.playerId === me.id ? 'here' : 'remote';
     },
     [room, me.id],
   );
-  if (!mine) return <Presenter code={room.code} />;
-  if (mine.actorId !== 'scania')
-    return <CompanyView room={room} actorId={mine.actorId} onLeave={onLeave} />;
+  const link = useMemo(
+    () =>
+      live
+        ? driverLink({ live, roomId: room.id, presentCode: room.code, runId, client, seatOf: seat })
+        : undefined,
+    [live, room.id, room.code, runId, client, seat],
+  );
+  if (!driving && mine)
+    return <CompanyView room={room} me={me} actorId={mine.key} onLeave={onLeave} />;
+  if (!driving) return <Presenter code={room.code} me={me} />;
   return (
     <DriveScreen
       option={option}
@@ -418,12 +490,37 @@ function OnlineGame({
       bots={room.seats.some((s) => !s.playerId)}
       link={link}
       seat={seat}
-      onHome={onLeave}
+      onHome={() => {
+        void roomsApi(me)
+          .endRoom(room.id)
+          .catch(() => {});
+        onLeave();
+      }}
       onDone={(result) => {
-        void rooms().finish(room.code);
-        onDone(result);
+        void finish(me, room.id, runId, result).then((server) => onDone(result, server));
       }}
     />
+  );
+}
+
+/**
+ * Ends the room, then asks the server to score the run. True when it did: the leaderboard
+ * then has it. Offline, or if scoring fails, the result screen keeps it in this browser.
+ */
+async function finish(
+  me: Me,
+  roomId: string,
+  runId: string | null,
+  result: DriveResult,
+): Promise<boolean> {
+  await roomsApi(me)
+    .endRoom(roomId, result.clock ? Math.round(result.clock.usedS) : undefined)
+    .catch(() => {});
+  const client = getSupabase();
+  if (!client || !savedRun(runId)) return false;
+  return requestScore(client, runId).then(
+    () => true,
+    () => false,
   );
 }
 
