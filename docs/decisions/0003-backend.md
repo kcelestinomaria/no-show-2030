@@ -21,11 +21,13 @@ Truck Town's backend is **Supabase**, hosted in an **EU region**. It gives us Po
 
 ## Environments
 
-| Environment | Where                                       | Used for                                  |
-| ----------- | ------------------------------------------- | ----------------------------------------- |
-| Local       | Docker, `npm run db:start`                  | Development and tests                     |
-| Preview     | A hosted Supabase project                   | Pull request previews and playtests (L24) |
-| Production  | A second hosted Supabase project, EU region | Live sessions (L24)                       |
+| Environment | Where                                    | Used for                                           |
+| ----------- | ---------------------------------------- | -------------------------------------------------- |
+| Local       | Docker, `npm run db:start`               | Development and tests                              |
+| CI          | A throwaway Supabase on GitHub's servers | Every pull request: migrations and access rules    |
+| Hosted      | One Supabase project ("noshow")          | Vercel previews, playtests and live sessions (L24) |
+
+Updated on 2026-12-07: one hosted project instead of a preview and a production project. The free plan allows two active projects per person, and the team's accounts already use them. Changes are tested in CI before they reach the hosted project, which covers most of what a separate preview project was for. See [deploy.md](../deploy.md).
 
 The app reads two public values, `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, from `.env.local` (see `.env.example`). Without them it runs offline, as before. The secret key never goes in a `VITE_` variable, because Vite builds those into the public JavaScript; it is only used server-side and in deployment secrets.
 

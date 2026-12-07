@@ -7,3 +7,6 @@ dist
 .env
 .env.*
 !.env.example
+
+# Database backups (npm run db:backup) hold play data: never commit them.
+backups/

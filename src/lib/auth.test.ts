@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it, vi } from 'vitest';
-import { cleanNickname, currentPlayer, nicknameProblem, playAs } from './auth';
+import { cleanNickname, currentPlayer, deleteMyData, nicknameProblem, playAs } from './auth';
 
 interface FakeOptions {
   user?: { id: string; is_anonymous?: boolean } | null;
@@ -121,5 +121,26 @@ describe('currentPlayer', () => {
       role: 'player',
       isGuest: true,
     });
+  });
+});
+
+describe('deleteMyData', () => {
+  function client(error: { message: string } | null) {
+    const signOut = vi.fn(async () => ({ error: null }));
+    const rpc = vi.fn(async () => ({ data: null, error }));
+    return { c: { rpc, auth: { signOut } } as unknown as SupabaseClient, rpc, signOut };
+  }
+
+  it('deletes the account on the server, then signs out', async () => {
+    const { c, rpc, signOut } = client(null);
+    expect(await deleteMyData(c)).toBe(true);
+    expect(rpc).toHaveBeenCalledWith('delete_my_data');
+    expect(signOut).toHaveBeenCalledOnce();
+  });
+
+  it('stays signed in if the server could not delete', async () => {
+    const { c, signOut } = client({ message: 'failed' });
+    expect(await deleteMyData(c)).toBe(false);
+    expect(signOut).not.toHaveBeenCalled();
   });
 });
