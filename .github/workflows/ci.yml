@@ -42,6 +42,14 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Server scoring matches the model
+        run: |
+          npm run build:score
+          git diff --exit-code supabase/functions/_shared/score.js || {
+            echo "::error::Run npm run build:score and commit supabase/functions/_shared/score.js"
+            exit 1
+          }
+
   database:
     name: Database migrations
     runs-on: ubuntu-latest

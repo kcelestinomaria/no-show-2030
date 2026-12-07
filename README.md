@@ -55,7 +55,7 @@ While the dev server runs, **http://localhost:5173/dev/map-preview.html** shows 
 
 **http://localhost:5173/play/** is **Truck Town**, a simple driving game made from the same map, with a room mode for our provotype. See [its README](src/features/play/README.md).
 
-**Backend (optional).** Truck Town's rooms, accounts and scores are moving to Supabase. The games run without it. To run the backend locally you need Docker: `npm run db:start`, then copy the values from `npm run db:env` into `.env.local` (see `.env.example`). Why Supabase, and the full setup: [decision 0003](docs/decisions/0003-backend.md). Players sign in with just a username: [decision 0004](docs/decisions/0004-guest-sign-in.md).
+**Backend (optional).** Truck Town's rooms, accounts and scores are moving to Supabase. The games run without it. To run the backend locally you need Docker: `npm run db:start`, then copy the values from `npm run db:env` into `.env.local` (see `.env.example`). Why Supabase, and the full setup: [decision 0003](docs/decisions/0003-backend.md). Players sign in with just a username: [decision 0004](docs/decisions/0004-guest-sign-in.md). For the team: the [rooms API](docs/rooms-api.md), [live sync](docs/live-sync.md), [privacy](docs/privacy.md) and [deploying](docs/deploy.md). Admins see play data at `/admin/`.
 
 ---
 

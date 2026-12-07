@@ -1,0 +1,50 @@
+name: Deploy backend
+
+# Applies new database migrations and deploys the Edge Functions to the Supabase project
+# when they change on main. Setup and secrets: docs/deploy.md.
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/migrations/**', 'supabase/functions/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Supabase
+    # Does nothing until the project is configured (docs/deploy.md).
+    if: vars.SUPABASE_PROJECT_REF != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Link the project
+        run: npx supabase link --project-ref "$PROJECT_REF"
+
+      - name: Show what will be applied
+        run: npx supabase db push --remote --dry-run
+
+      - name: Apply new migrations
+        run: npx supabase db push --remote --yes
+
+      - name: Deploy the Edge Functions
+        run: npx supabase functions deploy --use-api --yes --remote="$PROJECT_REF"
