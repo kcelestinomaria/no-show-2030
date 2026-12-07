@@ -49,7 +49,10 @@ Every call throws a `RoomError` with a `code` to switch on and a `message` to sh
 
 Lobbies idle for 2 hours are deleted. Games idle for 6 hours are closed. Ended rooms are deleted after 30 days, but their runs and scores stay. `keepAlive` is what counts as activity, along with claiming seats and starting.
 
-## Not here yet
+## After the game: score and leaderboard (L20, L21)
 
-- Shared game state during play (the truck, decisions, the clock) is L19.
-- Scores are L20.
+In `src/lib/scores.ts`:
+
+- `requestScore(client, runId)`: after `endRoom`, any player in the room calls this. The server scores the stored log with the model and saves it. Calling it again returns the same score. Errors: `not-finished`, `old-model`, `not-found`, `signed-out`, `failed`.
+- `getScore(client, runId)`: the saved score, or `null`.
+- `leaderboard(client, { town?, roomId?, limit? })`: the best runs by par share. With `town`, ranked within that town. With `roomId`, one room's history. Each entry has the room code and who played which seat, which stay after the room is cleaned up.
